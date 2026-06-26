@@ -98,6 +98,21 @@ class FormattingBar(QToolBar):
 
         self.setEnabled(False)
 
+    def shortcut_actions(self) -> list[tuple[str, "QAction", str, str]]:
+        """Actions on the ribbon that can be rebound by the user.
+
+        Returns [(action_id, action, default_shortcut, label), ...].
+        """
+        return [
+            ("format.bold", self._bold, "Ctrl+B", "Bold"),
+            ("format.italic", self._italic, "Ctrl+I", "Italic"),
+            ("format.underline", self._underline, "Ctrl+U", "Underline"),
+            ("format.strikethrough", self._strike, "Ctrl+Shift+X",
+             "Strikethrough"),
+            ("format.clear", self._clear_action, "Ctrl+\\",
+             "Clear Formatting"),
+        ]
+
     def _toggle(self, text: str, tooltip: str, slot,
                 shortcut=None) -> QAction:
         action = QAction(text, self)
@@ -152,10 +167,16 @@ class FormattingBar(QToolBar):
         cursor = self._editor.textCursor()
         if cursor.hasSelection():
             cursor.mergeCharFormat(fmt)
-        else:
-            # No selection: tag the cursor's current format so the next
-            # characters the user types inherit the choice.
-            self._editor.setCurrentCharFormat(fmt)
+            self._editor.schedule_save()
+            return
+        if self._editor.has_match_scope():
+            # The user just clicked "Select Matches" in the find bar — apply
+            # this format to every match instead of nothing.
+            self._editor.apply_format_to_scope(fmt)
+            return
+        # No selection: tag the cursor's current format so the next
+        # characters the user types inherit the choice.
+        self._editor.setCurrentCharFormat(fmt)
         self._editor.schedule_save()
 
     def _apply_bold(self, on: bool) -> None:

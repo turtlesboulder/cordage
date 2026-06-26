@@ -1,0 +1,301 @@
+{
+ "version": 2,
+ "blocks": [
+  {
+   "kind": "text",
+   "text": "Keyboard Shortcuts\nAll defaults below are rebindable in Preferences → Shortcuts.\n\n\nFile\nCtrl+Shift+N   New Notebook…\n\nCtrl+Shift+O   Open Notebook…\n\nCtrl+N           New Page…\n\nCtrl+O           Open Page…\n\nCtrl+S           Save\n\nCtrl+Q           Quit\n\n\nEdit\nCtrl+Z           Undo\n\nCtrl+Y           Redo\n\nCtrl+X           Cut\n\nCtrl+C           Copy\n\nCtrl+V           Paste\n\nCtrl+A           Select All\n\nCtrl+,           Preferences…\n\n\nFormatting\nCtrl+B           Bold\n\nCtrl+I           Italic\n\nCtrl+U           Underline\n\nCtrl+Shift+X   Strikethrough\n\nCtrl+\\           Clear Formatting\n\n\nInsert\nCtrl+K           Link…\n\nCtrl+Shift+T   Table\n\nCtrl+Shift+I   Image\n\nCtrl+Shift+L   Checklist\n\nCtrl+Shift+G   Chart\n\nCtrl+Shift+E   Calendar\n\nCtrl+Shift+V   External Variable…\n\n\nTools\nCtrl+F           Find…\n\nCtrl+H           Find && Replace…\n\nCtrl+Shift+F   Find in Notebook…\n\nCtrl+P           Page Directory…\n\nCtrl+Shift+W   Word Count…\n\nCtrl+Alt+I       Incoming Links\n\nCtrl+Alt+O       Outgoing Links\n\n\nNavigate\nAlt+Left         Back\n\nAlt+Right         Forward\n\nCtrl+G           Go to Page…\n\nAlt+Home         Home\n\n\nHelp\nF1                 User Guide\n\n\nArithmetic\nReturn           Evaluate the expression at the cursor (rebindable in General, not Shortcuts)\n\n",
+   "links": [
+    {
+     "start": 56,
+     "end": 67,
+     "target": "Preferences",
+     "manual": true
+    }
+   ],
+   "formats": [
+    {
+     "start": 0,
+     "end": 19,
+     "bold": true,
+     "font_size": 18.0
+    },
+    {
+     "start": 82,
+     "end": 88,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 88,
+     "end": 100,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 118,
+     "end": 130,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 149,
+     "end": 155,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 177,
+     "end": 183,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 206,
+     "end": 212,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 229,
+     "end": 235,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 252,
+     "end": 258,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 258,
+     "end": 264,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 281,
+     "end": 287,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 304,
+     "end": 310,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 326,
+     "end": 332,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 349,
+     "end": 355,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 373,
+     "end": 379,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 402,
+     "end": 408,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 433,
+     "end": 445,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 445,
+     "end": 451,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 468,
+     "end": 474,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 493,
+     "end": 499,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 521,
+     "end": 533,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 551,
+     "end": 557,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 586,
+     "end": 594,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 594,
+     "end": 600,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 618,
+     "end": 630,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 640,
+     "end": 652,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 662,
+     "end": 674,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 688,
+     "end": 700,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 710,
+     "end": 722,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 735,
+     "end": 747,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 770,
+     "end": 777,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 777,
+     "end": 783,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 801,
+     "end": 807,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 836,
+     "end": 848,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 870,
+     "end": 876,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 904,
+     "end": 916,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 932,
+     "end": 942,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 965,
+     "end": 975,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 998,
+     "end": 1008,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 1008,
+     "end": 1016,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1031,
+     "end": 1040,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1058,
+     "end": 1064,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1088,
+     "end": 1096,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1111,
+     "end": 1117,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 1117,
+     "end": 1119,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1148,
+     "end": 1160,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 1160,
+     "end": 1166,
+     "bold": true,
+     "background": "#eef1f4"
+    }
+   ]
+  }
+ ]
+}

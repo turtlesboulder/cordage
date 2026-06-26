@@ -1,0 +1,69 @@
+{
+ "version": 2,
+ "blocks": [
+  {
+   "kind": "text",
+   "text": "Charts and Graphs\nInsert → Chart… (Ctrl+Shift+G) adds a plot. Two types: a Graph draws a series of points (optionally joined by lines), and a Bar chart draws a bar per value.\n\n\nWhere the data comes from\nA chart reads its numbers from one of two sources:\n\n• Variables / arrays — type one arithmetic expression per series in the Y field (and optionally one for X). Each is evaluated against the page's variables, so xs or xs * 2 plot the array xs. When you change a variable the chart updates on the next autosave.\n\n• CSV file — pick a .csv file; Cordage copies it into the notebook and lets you choose which column is X and which column(s) to plot. Use Refresh Data (right-click) to re-read the file after it changes.\n\n\nEditing a chart\nRight-click a chart for Edit Chart… (reopens the setup), Refresh Data, Resize Chart…, and Delete Chart. Charts are saved with the page, and a CSV they use is kept in the notebook's attachments (Tools → Remove Unused Attachments won't delete a CSV a chart still references).\n\n",
+   "formats": [
+    {
+     "start": 0,
+     "end": 17,
+     "bold": true,
+     "font_size": 18
+    },
+    {
+     "start": 35,
+     "end": 47,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 75,
+     "end": 80,
+     "bold": true
+    },
+    {
+     "start": 142,
+     "end": 151,
+     "bold": true
+    },
+    {
+     "start": 177,
+     "end": 202,
+     "bold": true,
+     "font_size": 14
+    },
+    {
+     "start": 255,
+     "end": 275,
+     "bold": true
+    },
+    {
+     "start": 414,
+     "end": 416,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 420,
+     "end": 426,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 442,
+     "end": 444,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 514,
+     "end": 524,
+     "bold": true
+    },
+    {
+     "start": 719,
+     "end": 734,
+     "bold": true,
+     "font_size": 14
+    }
+   ]
+  }
+ ]
+}

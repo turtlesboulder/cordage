@@ -1,0 +1,371 @@
+{
+ "version": 2,
+ "blocks": [
+  {
+   "kind": "text",
+   "text": "Arithmetic\nCordage lets you define variables and run small calculations right inside your notes. Define a value once, reference it anywhere, and the displayed result updates whenever the source changes.\n\n\nDefining a variable\nA definition is a line of the form name = expression by itself. For example:\n\ndays = 7\n\nhours = days * 24\n\ncircumference = 2 * 3.14159 * 5\n\nVariable names are case sensitive, so DAYS would not reverence days. The right-hand side can use earlier definitions, any of the supported operators (+, -, *, /, ^, !), and any of the Arithmetic Functions. Cordage follows normal order of operations, so 5 + 3 * 2 = 11, not 16. You can use parenthesis to prioritize operations, so (5 + 3) * 2 = 16.\n\n\nEvaluating expressions\nType an expression somewhere in your text and press the evaluate key (default Return, rebindable in Preferences) with the cursor at the end. The expression is replaced with its value, but the original formula is kept attached — so it’s still ‘the formula days × 24’, just displaying ‘168’. \n\nExamples (cursor at end of the line, then press the evaluate key):\n\nhours = days * 24   →   hours = 168\n\nDays remaining: 30 - days   →   Days remaining: 23\n\n5^3   →   125   (variable-free expressions work too)\n\nlog(8, 2)   →   3  (function calls work too)\n\ndays   →   7   (a bare known variable name reads out its value)\n\n\nCascading\nWhen you change a definition, every reference that uses it recomputes immediately. Change days from 7 to 10 and the hours = 168 above becomes hours = 240 without you touching it. Cascading also flows through chained definitions like hours = days * 24.\nTry playing around with cascading some more with this example:\n\nhoursWorked = 55\n\nhourlyRate = 24\n\novertimeHours = 15\n\nweeklyPay = 1500\n\n\nEditing a reference\nRight-click a reference for Edit Formula… and Remove Expression. Editing part of a reference ‘explodes’ it back to its formula text — once it’s plain text you can edit it freely and press the evaluate key again to re-compute. Selecting and deleting the whole reference removes it outright instead of exploding.\n\n\nThe variable sigil\nIf you write a lot of prose where things like x = 5 appear casually, set the variable sigil in Preferences (for example, #). Definitions and references then must start with that character (#x = 5) and Cordage will leave normal text alone.\n\n\nCross-page variables\nTo reference a variable defined on another page, use the syntax variableName@pageName. You can also use Insert → External Variable… (Ctrl+Shift+V). When the source page changes its variable, the reference here updates too.\n\n\nConvert on autosave\nIf you’d rather not press the evaluate key every time, turn on Also evaluate expressions automatically on autosave in Preferences. Then any un-evaluated expression you’ve typed converts on the next autosave tick.\n\n\nArrays\nA variable can hold an array of numbers: xs = [1, 2, 3]. Operations against a single number apply to every element — xs + 1 gives [2, 3, 4], xs * 2 gives [2, 4, 6] — and two arrays of the same length combine element by element (different lengths are an error). The usual math functions map over an array, so sqrt([4, 9]) is [2, 3]. Aggregate functions reduce an array to one number: sum(xs), average(xs), median(xs), count(xs), min(xs), max(xs). Everything composes with the rest of the system: arrays cascade when their definition changes, work as table cell variables, and can be referenced cross-page. See Arithmetic Functions for the full list.\n\n",
+   "links": [
+    {
+     "start": 549,
+     "end": 569,
+     "target": "Arithmetic Functions",
+     "manual": true
+    },
+    {
+     "start": 838,
+     "end": 849,
+     "target": "Preferences",
+     "manual": true
+    },
+    {
+     "start": 2200,
+     "end": 2211,
+     "target": "Preferences",
+     "manual": true
+    },
+    {
+     "start": 2730,
+     "end": 2741,
+     "target": "Preferences",
+     "manual": true
+    },
+    {
+     "start": 3443,
+     "end": 3463,
+     "target": "Arithmetic Functions",
+     "manual": false
+    }
+   ],
+   "formats": [
+    {
+     "start": 0,
+     "end": 10,
+     "bold": true,
+     "font_size": 18.0
+    },
+    {
+     "start": 205,
+     "end": 224,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 260,
+     "end": 277,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 303,
+     "end": 311,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 313,
+     "end": 330,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 332,
+     "end": 363,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 715,
+     "end": 737,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 794,
+     "end": 806,
+     "bold": true
+    },
+    {
+     "start": 816,
+     "end": 822,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1098,
+     "end": 1115,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1130,
+     "end": 1133,
+     "color": "#2e7d32"
+    },
+    {
+     "start": 1135,
+     "end": 1160,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1183,
+     "end": 1185,
+     "color": "#2e7d32"
+    },
+    {
+     "start": 1187,
+     "end": 1190,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1197,
+     "end": 1200,
+     "color": "#2e7d32"
+    },
+    {
+     "start": 1241,
+     "end": 1250,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1257,
+     "end": 1258,
+     "color": "#2e7d32"
+    },
+    {
+     "start": 1287,
+     "end": 1291,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1298,
+     "end": 1299,
+     "color": "#2e7d32"
+    },
+    {
+     "start": 1353,
+     "end": 1362,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 1453,
+     "end": 1457,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1463,
+     "end": 1464,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1468,
+     "end": 1470,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1479,
+     "end": 1490,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1505,
+     "end": 1516,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1596,
+     "end": 1613,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1730,
+     "end": 1732,
+     "color": "#2e7d32"
+    },
+    {
+     "start": 1746,
+     "end": 1750,
+     "color": "#2e7d32"
+    },
+    {
+     "start": 1753,
+     "end": 1772,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 1801,
+     "end": 1814,
+     "bold": true
+    },
+    {
+     "start": 1819,
+     "end": 1836,
+     "bold": true
+    },
+    {
+     "start": 2086,
+     "end": 2104,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 2151,
+     "end": 2156,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 2182,
+     "end": 2196,
+     "bold": true
+    },
+    {
+     "start": 2226,
+     "end": 2227,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 2294,
+     "end": 2300,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 2346,
+     "end": 2366,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 2471,
+     "end": 2477,
+     "bold": true
+    },
+    {
+     "start": 2480,
+     "end": 2498,
+     "bold": true
+    },
+    {
+     "start": 2500,
+     "end": 2512,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 2592,
+     "end": 2611,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 2675,
+     "end": 2726,
+     "bold": true
+    },
+    {
+     "start": 2827,
+     "end": 2833,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 2875,
+     "end": 2889,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 2951,
+     "end": 2957,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 2964,
+     "end": 2973,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 2975,
+     "end": 2981,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 2988,
+     "end": 2997,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 3142,
+     "end": 3154,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 3158,
+     "end": 3164,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 3217,
+     "end": 3224,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 3226,
+     "end": 3237,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 3239,
+     "end": 3249,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 3251,
+     "end": 3260,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 3262,
+     "end": 3269,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 3271,
+     "end": 3278,
+     "background": "#eef1f4"
+    }
+   ],
+   "expressions": [
+    {
+     "start": 1130,
+     "end": 1133,
+     "formula": "days * 24"
+    },
+    {
+     "start": 1183,
+     "end": 1185,
+     "formula": "30 - days"
+    },
+    {
+     "start": 1197,
+     "end": 1200,
+     "formula": "5^3"
+    },
+    {
+     "start": 1257,
+     "end": 1258,
+     "formula": "log(8, 2)"
+    },
+    {
+     "start": 1298,
+     "end": 1299,
+     "formula": "days"
+    },
+    {
+     "start": 1730,
+     "end": 1732,
+     "formula": "max(hoursWorked - 40, 0)"
+    },
+    {
+     "start": 1746,
+     "end": 1750,
+     "formula": "overtimeHours * hourlyRate * 1.5 + (hoursWorked - overtimeHours) * hourlyRate"
+    }
+   ]
+  }
+ ]
+}

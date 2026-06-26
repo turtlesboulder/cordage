@@ -1,0 +1,142 @@
+{
+ "version": 2,
+ "blocks": [
+  {
+   "kind": "text",
+   "text": "Editing Text\nThe editor is a standard rich-text widget — clicks, arrow keys, selections, mouse wheel scrolling, and the usual modifier keys all behave the way they do in any other editor on your OS.\n\n\nThe standard edits\nCtrl+Z / Ctrl+Y undo and redo. Cut, copy, paste, and select-all use the platform defaults (Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+A). They’re also under the Edit menu.\n\n\nSaving\nCordage auto-saves the page you’re editing about one second after you stop typing. The interval is configurable in Preferences (set it to 0 to disable autosave entirely). Manual save is File → Save (Ctrl+S); the unsaved tab also gets a * prefix in its title.\n\nClosing the window flushes any pending edits to disk first, so you can quit without worrying about an in-flight autosave.\n\n\nTabs\nEach open page is a tab at the top of the editor area. Click the tab to switch, drag to reorder, click the × to close. Single-clicking a page in the tree opens it in a tab; if it’s already open the tab just gets focus. See Navigation for back/forward and quick-jump.\n\n\nChecklists\nInsert → Checklist (Ctrl+Shift+L) drops in a few checklist items, each a line that starts with a checkbox. Click a checkbox to tick or untick it. Press Return at the end of a checklist line to start the next item, and Return on an empty item to finish the list. The checked state is saved with the page.\n\n",
+   "links": [
+    {
+     "start": 502,
+     "end": 513,
+     "target": "Preferences",
+     "manual": true
+    },
+    {
+     "start": 999,
+     "end": 1009,
+     "target": "Navigation",
+     "manual": true
+    }
+   ],
+   "formats": [
+    {
+     "start": 0,
+     "end": 13,
+     "bold": true,
+     "font_size": 18.0
+    },
+    {
+     "start": 200,
+     "end": 220,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 220,
+     "end": 226,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 229,
+     "end": 235,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 311,
+     "end": 317,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 319,
+     "end": 325,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 327,
+     "end": 333,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 335,
+     "end": 341,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 367,
+     "end": 371,
+     "bold": true
+    },
+    {
+     "start": 379,
+     "end": 387,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 525,
+     "end": 526,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 573,
+     "end": 577,
+     "bold": true
+    },
+    {
+     "start": 580,
+     "end": 584,
+     "bold": true
+    },
+    {
+     "start": 586,
+     "end": 592,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 623,
+     "end": 624,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 770,
+     "end": 776,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 895,
+     "end": 929,
+     "bold": true
+    },
+    {
+     "start": 1045,
+     "end": 1055,
+     "bold": true,
+     "font_size": 14
+    },
+    {
+     "start": 1076,
+     "end": 1088,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1208,
+     "end": 1214,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1274,
+     "end": 1280,
+     "background": "#eef1f4"
+    }
+   ]
+  }
+ ]
+}

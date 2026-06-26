@@ -1,0 +1,35 @@
+{
+ "version": 2,
+ "blocks": [
+  {
+   "kind": "text",
+   "text": "Exporting a Website\nFile → Export to Website… turns your notebook into a self-contained static website — a copy you can host or share. Pick an output folder and a theme (or keep your current one), and optionally open a local preview right away.\n\n\nWhat you get\nOne web page per notebook page, with the same folder structure and a navigation sidebar listing every page. All your formatting, links, tables, checklists, calendars, images, charts, videos, and music are preserved — videos and music play right in the browser. Links between pages keep working, and links to websites open as usual.\n\n\nPreviewing\nWith the preview option on (or via File → Preview Website afterwards), Cordage serves the exported site locally and opens it in your browser so you can see exactly how it looks.\n\n\nNotes\nThe exported site is read-only — it shows your notes, it doesn't edit them. Calendars show the month they were on when you exported.\n",
+   "formats": [
+    {
+     "start": 0,
+     "end": 19,
+     "bold": true,
+     "font_size": 18
+    },
+    {
+     "start": 247,
+     "end": 259,
+     "bold": true,
+     "font_size": 14
+    },
+    {
+     "start": 594,
+     "end": 604,
+     "bold": true,
+     "font_size": 14
+    },
+    {
+     "start": 785,
+     "end": 790,
+     "bold": true,
+     "font_size": 14
+    }
+   ]
+  }
+ ]
+}

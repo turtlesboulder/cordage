@@ -1,0 +1,179 @@
+{
+ "version": 1,
+ "text": "Notebooks and Pages\nA notebook is a folder on your disk; a page is a .cordage file inside that folder. Subfolders are allowed and are the way you organise pages into topics. Because notebooks are just folders, you can move them, back them up, or sync them with any tool you already use.\n\n\nCreating, opening, and importing\nFile → New Notebook… prompts you for a parent folder and a name, then creates the notebook folder and a starting Home page.\n\nFile → Open Notebook… points Cordage at an existing folder; you can use this to ‘import’ any folder of .cordage files, including ones a teammate sent you.\n\nFile → Open Notebook in File Explorer reveals the notebook in your OS file manager — handy for backups or copying a single page elsewhere.\n\n\nThe folder tree\nThe pane on the left shows your notebook’s folder structure. Single click a page to open it in a tab. Right-click anywhere in the tree for New Page…, New Folder…, Rename…, and Delete. Right-clicking inside a folder targets that folder; right-clicking blank space targets the notebook root.\n\n\nRenaming and deleting\nRenaming a page does more than rename a file. Cordage walks the whole notebook and updates every link that pointed at the old name — both the link targets and, where the visible text was just the page name, the text itself. Renaming a folder rewrites link targets that lived underneath it the same way. See Automatic Linking for the linking model.\n\nDeleting a page (or a folder) cleans up: any link in any other page that pointed at the doomed target is stripped (the link text stays as plain text). Deletes always ask for confirmation.\n\n\nThe home page\nEach notebook has a home page stored in a little cordage.json file at the notebook root. The ⌂ toolbar button (also Alt+Home) jumps to it, and Cordage opens the home page automatically when you relaunch with that notebook remembered. Change which page is home in Preferences.\n\n\nOn-disk format\nEach page is a small JSON document with these fields:\n\ntext — the plain text of the page.\n\nlinks — manual links and ‘suppressed’ spans (places where you said ‘no, don’t auto-link this’). Auto-links are not stored: they’re re-derived from your text on every change.\n\nformats — character formatting spans (bold, italic, font size, colors, …).\n\nexpressions — computed-value references for Arithmetic. The text already shows the most recent value; the formula is stored here so cascades can recompute it.\n\nOld plain-text *.cordage files (from before this format existed) still open — they’re rewritten as JSON the first time you save them.\n\n",
+ "links": [
+  {
+   "start": 1381,
+   "end": 1398,
+   "target": "Automatic Linking",
+   "manual": true
+  },
+  {
+   "start": 1890,
+   "end": 1901,
+   "target": "Preferences",
+   "manual": true
+  },
+  {
+   "start": 2306,
+   "end": 2316,
+   "target": "Arithmetic",
+   "manual": true
+  }
+ ],
+ "formats": [
+  {
+   "start": 0,
+   "end": 20,
+   "bold": true,
+   "font_size": 18
+  },
+  {
+   "start": 22,
+   "end": 30,
+   "bold": true
+  },
+  {
+   "start": 59,
+   "end": 63,
+   "bold": true
+  },
+  {
+   "start": 69,
+   "end": 77,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 288,
+   "end": 322,
+   "bold": true,
+   "font_size": 14
+  },
+  {
+   "start": 322,
+   "end": 326,
+   "bold": true
+  },
+  {
+   "start": 329,
+   "end": 342,
+   "bold": true
+  },
+  {
+   "start": 435,
+   "end": 439,
+   "bold": true
+  },
+  {
+   "start": 447,
+   "end": 451,
+   "bold": true
+  },
+  {
+   "start": 454,
+   "end": 468,
+   "bold": true
+  },
+  {
+   "start": 550,
+   "end": 558,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 603,
+   "end": 607,
+   "bold": true
+  },
+  {
+   "start": 610,
+   "end": 640,
+   "bold": true
+  },
+  {
+   "start": 743,
+   "end": 760,
+   "bold": true,
+   "font_size": 14
+  },
+  {
+   "start": 899,
+   "end": 908,
+   "bold": true
+  },
+  {
+   "start": 910,
+   "end": 921,
+   "bold": true
+  },
+  {
+   "start": 923,
+   "end": 930,
+   "bold": true
+  },
+  {
+   "start": 936,
+   "end": 942,
+   "bold": true
+  },
+  {
+   "start": 1051,
+   "end": 1074,
+   "bold": true,
+   "font_size": 14
+  },
+  {
+   "start": 1612,
+   "end": 1627,
+   "bold": true,
+   "font_size": 14
+  },
+  {
+   "start": 1647,
+   "end": 1656,
+   "bold": true
+  },
+  {
+   "start": 1676,
+   "end": 1688,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 1743,
+   "end": 1751,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 1904,
+   "end": 1920,
+   "bold": true,
+   "font_size": 14
+  },
+  {
+   "start": 1975,
+   "end": 1979,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 2011,
+   "end": 2016,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 2186,
+   "end": 2193,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 2262,
+   "end": 2273,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 2437,
+   "end": 2446,
+   "background": "#eef1f4"
+  }
+ ],
+ "expressions": []
+}

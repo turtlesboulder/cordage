@@ -1,0 +1,156 @@
+{
+ "version": 1,
+ "text": "Search and Replace\n\nThe find bar\nTools → Find… (Ctrl+F) opens a two-row bar at the bottom of the window. Every match in the current page is highlighted yellow while the bar is open.\n\nThe top row has the search field, prev/next (or Enter / Shift+Enter), match-case (Aa), whole-word (Wd), and a Select Matches button.\n\nThe bottom row has the replace field with Replace (current match) and Replace All (every match on this page).\n\n\nOpen with focus on replace\nTools → Find && Replace… (Ctrl+H) opens the same bar but puts focus in the replace field — useful when you already know what you’re replacing.\n\n\nSelect Matches\nAfter a search, Select Matches scopes the next ribbon formatting action to every match. Search for TODO, click Select Matches, click B — every TODO on the page is now bold. The scope is single-use; the next format action consumes it.\n\n\nNotebook-wide find and replace\nTools → Find in Notebook… (Ctrl+Shift+F) opens a dialog that searches every page. Results are listed as ‘page/path — N matches’; click one (or press Enter) to open that page with its matches highlighted.\n\nThe same dialog has a Replace All in Notebook button: it rewrites text across every page and shifts the offsets of links and format spans to stay aligned with the new text. Open tabs reload from disk afterwards.\n\n",
+ "links": [],
+ "formats": [
+  {
+   "start": 0,
+   "end": 19,
+   "bold": true,
+   "font_size": 18
+  },
+  {
+   "start": 19,
+   "end": 33,
+   "bold": true,
+   "font_size": 14
+  },
+  {
+   "start": 33,
+   "end": 38,
+   "bold": true
+  },
+  {
+   "start": 41,
+   "end": 46,
+   "bold": true
+  },
+  {
+   "start": 48,
+   "end": 54,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 231,
+   "end": 236,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 239,
+   "end": 250,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 265,
+   "end": 267,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 282,
+   "end": 284,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 293,
+   "end": 307,
+   "bold": true
+  },
+  {
+   "start": 359,
+   "end": 366,
+   "bold": true
+  },
+  {
+   "start": 387,
+   "end": 398,
+   "bold": true
+  },
+  {
+   "start": 428,
+   "end": 456,
+   "bold": true,
+   "font_size": 14
+  },
+  {
+   "start": 456,
+   "end": 461,
+   "bold": true
+  },
+  {
+   "start": 464,
+   "end": 480,
+   "bold": true
+  },
+  {
+   "start": 482,
+   "end": 488,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 600,
+   "end": 616,
+   "bold": true,
+   "font_size": 14
+  },
+  {
+   "start": 632,
+   "end": 646,
+   "bold": true
+  },
+  {
+   "start": 715,
+   "end": 719,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 749,
+   "end": 750,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 759,
+   "end": 763,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 851,
+   "end": 883,
+   "bold": true,
+   "font_size": 14
+  },
+  {
+   "start": 883,
+   "end": 888,
+   "bold": true
+  },
+  {
+   "start": 891,
+   "end": 908,
+   "bold": true
+  },
+  {
+   "start": 910,
+   "end": 922,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 988,
+   "end": 997,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 1110,
+   "end": 1133,
+   "bold": true
+  }
+ ],
+ "expressions": []
+}

@@ -1,0 +1,40 @@
+{
+ "version": 2,
+ "blocks": [
+  {
+   "kind": "text",
+   "text": "Calendars\nInsert → Calendar (Ctrl+Shift+E) drops a month calendar into the page. It looks like a table, but each box is a day, and unlike a table a calendar does not publish any cell variables.\n\n\nPutting content on a day\nClick into any day cell and type. A day holds the same rich content a table cell does — text, formatting, links, even images and checklists. The day number stays at the top of the cell; your notes go underneath.\n\n\nChanging the month\nUse the ‹ and › arrows in the calendar's header to step to the previous or next month, or right-click the calendar for Previous Month, Next Month, and Go to Month… (jump straight to any month and year). Whatever you write on a day is remembered against that exact date, so when you move to another month and come back your notes are still there.\n\n\nRemoving a calendar\nRight-click the calendar and choose Delete Calendar.\n\n",
+   "formats": [
+    {
+     "start": 0,
+     "end": 9,
+     "bold": true,
+     "font_size": 18
+    },
+    {
+     "start": 29,
+     "end": 41,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 196,
+     "end": 220,
+     "bold": true,
+     "font_size": 14
+    },
+    {
+     "start": 435,
+     "end": 453,
+     "bold": true,
+     "font_size": 14
+    },
+    {
+     "start": 802,
+     "end": 821,
+     "bold": true,
+     "font_size": 14
+    }
+   ]
+  }
+ ]
+}

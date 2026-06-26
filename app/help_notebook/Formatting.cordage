@@ -1,0 +1,138 @@
+{
+ "version": 1,
+ "text": "Formatting\nThe formatting ribbon sits at the very top of the window. Every action applies to the current selection; with no selection, it sets the cursor’s current format so the next characters you type pick up the choice.\n\n\nFont size\nThe leftmost field is the font size. Pick from the dropdown or type any value (Enter applies it). With no selection it sets the default for new text. The current size shown reflects the character at the cursor, so moving around the document updates it.\n\n\nBold, italic, underline, strikethrough\nThe four toggles are styled in their own face so the affordance is obvious. Defaults: B = Ctrl+B, I = Ctrl+I, U = Ctrl+U, S = Ctrl+Shift+X. The button states sync to whatever the cursor is sitting on.\n\n\nText color and highlight\nThe two color buttons open a color picker. The button’s icon updates to the last color you chose, so a second click on the same button uses that color directly (you don’t need to re-pick the same value). Highlight is the background color behind the text.\n\n\nClear\nThe Clear button (Ctrl+\\) strips every character format from the selection and resets the cursor format to plain, so what you type next is also unformatted. It also removes any links inside the selection.\n\n\nScoping a format to all matches of a word\nOpen the find bar (Ctrl+F), type the word, click Select Matches, then press a ribbon button. The next ribbon action applies to every match at once — handy for making every instance of TODO bold without doing it one at a time. See Search and Replace.\n\n\nFormatting and links\nManual links keep their default blue underline unless you override the color or underline via the ribbon — your choice persists and won’t be overwritten by the auto-link pass. Manual Links has the details.\n\n",
+ "links": [
+  {
+   "start": 1499,
+   "end": 1517,
+   "target": "Search and Replace",
+   "manual": true
+  },
+  {
+   "start": 1718,
+   "end": 1730,
+   "target": "Manual Links",
+   "manual": true
+  }
+ ],
+ "formats": [
+  {
+   "start": 0,
+   "end": 11,
+   "bold": true,
+   "font_size": 18
+  },
+  {
+   "start": 224,
+   "end": 235,
+   "bold": true,
+   "font_size": 14
+  },
+  {
+   "start": 489,
+   "end": 529,
+   "bold": true,
+   "font_size": 14
+  },
+  {
+   "start": 615,
+   "end": 616,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 619,
+   "end": 625,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 627,
+   "end": 628,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 631,
+   "end": 637,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 639,
+   "end": 640,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 643,
+   "end": 649,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 651,
+   "end": 652,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 655,
+   "end": 667,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 731,
+   "end": 757,
+   "bold": true,
+   "font_size": 14
+  },
+  {
+   "start": 1013,
+   "end": 1020,
+   "bold": true,
+   "font_size": 14
+  },
+  {
+   "start": 1024,
+   "end": 1029,
+   "bold": true
+  },
+  {
+   "start": 1038,
+   "end": 1044,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 1226,
+   "end": 1269,
+   "bold": true,
+   "font_size": 14
+  },
+  {
+   "start": 1288,
+   "end": 1294,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 1318,
+   "end": 1332,
+   "bold": true
+  },
+  {
+   "start": 1453,
+   "end": 1457,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 1520,
+   "end": 1542,
+   "bold": true,
+   "font_size": 14
+  }
+ ],
+ "expressions": []
+}

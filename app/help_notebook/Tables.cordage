@@ -1,0 +1,102 @@
+{
+ "version": 2,
+ "blocks": [
+  {
+   "kind": "text",
+   "text": "Tables\nA table is a flexible container: a grid of cells for laying text out in columns, or as a small spreadsheet. Insert one from Insert → Table… (Ctrl+Shift+T).\n\n\nInserting a table\nChoose the number of rows and columns, and optionally a name (used for cell variables, below). The table fills the page width. Each cell holds ordinary rich text — you can format it, link from it, and put expressions in it just like anywhere else.\n\n\nMoving between cells\nPress Tab to move to the next cell and Shift+Tab to move back. Pressing Tab in the last cell adds a new row.\n\n\nResizing columns\nHover the pointer over a column border until it turns into a split arrow, then drag to change the column widths. Widths are saved with the page.\n\n\nRows and columns\nRight-click inside a table for Insert Row Above / Below, Insert Column Left / Right, Delete Row, Delete Column, Rename Table…, and Delete Table. Adding a column redistributes the widths right away.\n\n\nCell variables\nIf a cell's text is, or evaluates to, a number, the table publishes it as a variable named TableName_A1 — the table's name plus the cell's spreadsheet address (columns A, B, C…, rows 1, 2, 3…). Reference it from another cell or from the body of the page like any other variable, and it updates when the cell changes. See Arithmetic for how variables and the evaluate key work.\n\nIf you have set a variable prefix (sigil) in Preferences, the published name carries it, for example $Budget_A1.\n\n\nNaming a table\nGive each table a distinct name (in the insert dialog, or right-click → Rename Table…) so its cell variables are unambiguous when a page has more than one table. Renaming a table updates references to its cells automatically.\n\n",
+   "links": [
+    {
+     "start": 1282,
+     "end": 1292,
+     "target": "Arithmetic",
+     "manual": true
+    },
+    {
+     "start": 1384,
+     "end": 1395,
+     "target": "Preferences",
+     "manual": true
+    }
+   ],
+   "formats": [
+    {
+     "start": 0,
+     "end": 6,
+     "bold": true,
+     "font_size": 18
+    },
+    {
+     "start": 131,
+     "end": 146,
+     "bold": true
+    },
+    {
+     "start": 148,
+     "end": 160,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 165,
+     "end": 182,
+     "bold": true,
+     "font_size": 14
+    },
+    {
+     "start": 433,
+     "end": 453,
+     "bold": true,
+     "font_size": 14
+    },
+    {
+     "start": 460,
+     "end": 463,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 493,
+     "end": 502,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 526,
+     "end": 529,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 565,
+     "end": 581,
+     "bold": true,
+     "font_size": 14
+    },
+    {
+     "start": 729,
+     "end": 745,
+     "bold": true,
+     "font_size": 14
+    },
+    {
+     "start": 946,
+     "end": 960,
+     "bold": true,
+     "font_size": 14
+    },
+    {
+     "start": 1052,
+     "end": 1064,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1440,
+     "end": 1450,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1454,
+     "end": 1468,
+     "bold": true,
+     "font_size": 14
+    }
+   ]
+  }
+ ]
+}

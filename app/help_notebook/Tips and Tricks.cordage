@@ -1,0 +1,197 @@
+{
+ "version": 1,
+ "text": "Tips and Tricks\n\nUse the home page as a table of contents\nType the names of your top-level topics on the home page — they’ll auto-link to each topic page. With the home page set in Preferences, ⌂ on the toolbar (Alt+Home) becomes your jump-to-index.\n\n\nBulk-format every instance of a word\nOpen Find (Ctrl+F), type the word, click Select Matches, click B. Every match becomes bold at once. The same trick works for italic, underline, or any color. See Search and Replace.\n\n\nA running total with arithmetic\nDefine line items and then total them:\n\nflights = 420\n\nhotel   = 380\n\nfood    = 200\n\ntotal   = flights + hotel + food\n\nPress the evaluate key on the last line and you get total = 1000. Change any line item and the total follows. Full details in Arithmetic.\n\n\nShared constants across pages\nDefine a constant on one page (say, rate = 0.0825 on a ‘Constants’ page) and use Insert → External Variable… (Ctrl+Shift+V) to reference it anywhere else in the notebook. Updating rate on the Constants page recomputes every reference in the notebook.\n\n\nDecide where to put a new page\nSelect a folder in the tree before pressing Ctrl+N. The new page lands in the folder you selected. Selecting nothing puts it in the notebook root.\n\n\nFind every page that links to this one\nTools → Incoming Links (Ctrl+Alt+I) lists every page in the notebook whose document links to the active page. Outgoing Links (Ctrl+Alt+O) lists every link on the active page with its target — broken ones are flagged as ‘missing’.\n\n\nKeep your notebook in your favourite file syncing service\nBecause a notebook is just a folder, you can put it in Dropbox, iCloud, OneDrive, a git repo, an external drive, anything. The cordage.json file at the root and the .cordage files inside are the entire notebook. You can move them between devices or share them with others.\n\n",
+ "links": [
+  {
+   "start": 181,
+   "end": 192,
+   "target": "Preferences",
+   "manual": true
+  },
+  {
+   "start": 451,
+   "end": 469,
+   "target": "Search and Replace",
+   "manual": true
+  },
+  {
+   "start": 750,
+   "end": 760,
+   "target": "Arithmetic",
+   "manual": true
+  }
+ ],
+ "formats": [
+  {
+   "start": 0,
+   "end": 15,
+   "bold": true,
+   "font_size": 18.0
+  },
+  {
+   "start": 17,
+   "end": 57,
+   "bold": true,
+   "font_size": 14.0
+  },
+  {
+   "start": 212,
+   "end": 220,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 252,
+   "end": 288,
+   "bold": true,
+   "font_size": 14.0
+  },
+  {
+   "start": 294,
+   "end": 298,
+   "bold": true
+  },
+  {
+   "start": 300,
+   "end": 306,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 330,
+   "end": 344,
+   "bold": true
+  },
+  {
+   "start": 352,
+   "end": 353,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 473,
+   "end": 504,
+   "bold": true,
+   "font_size": 14.0
+  },
+  {
+   "start": 545,
+   "end": 558,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 560,
+   "end": 573,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 575,
+   "end": 588,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 590,
+   "end": 622,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 676,
+   "end": 688,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 764,
+   "end": 793,
+   "bold": true,
+   "font_size": 14.0
+  },
+  {
+   "start": 830,
+   "end": 843,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 875,
+   "end": 881,
+   "bold": true
+  },
+  {
+   "start": 884,
+   "end": 902,
+   "bold": true
+  },
+  {
+   "start": 904,
+   "end": 916,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 974,
+   "end": 978,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 1047,
+   "end": 1077,
+   "bold": true,
+   "font_size": 14.0
+  },
+  {
+   "start": 1122,
+   "end": 1128,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 1227,
+   "end": 1265,
+   "bold": true,
+   "font_size": 14.0
+  },
+  {
+   "start": 1266,
+   "end": 1271,
+   "bold": true
+  },
+  {
+   "start": 1274,
+   "end": 1288,
+   "bold": true
+  },
+  {
+   "start": 1290,
+   "end": 1300,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 1376,
+   "end": 1390,
+   "bold": true
+  },
+  {
+   "start": 1392,
+   "end": 1402,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 1498,
+   "end": 1555,
+   "bold": true,
+   "font_size": 14.0
+  },
+  {
+   "start": 1683,
+   "end": 1695,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 1721,
+   "end": 1729,
+   "background": "#eef1f4"
+  }
+ ],
+ "expressions": []
+}

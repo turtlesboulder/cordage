@@ -7,26 +7,42 @@ plus a toolbar, a menu bar, and a status bar.
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 
-from PySide6.QtCore import QSettings
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtCore import Qt, QSettings, QUrl
+from PySide6.QtGui import (
+    QAction, QCursor, QDesktopServices, QKeySequence, QShortcut,
+)
 from PySide6.QtWidgets import (
+    QApplication,
     QFileDialog,
+    QHBoxLayout,
     QInputDialog,
     QMainWindow,
     QMessageBox,
+    QSizePolicy,
     QSplitter,
+    QVBoxLayout,
+    QWidget,
 )
 
-from PySide6.QtCore import Qt
-
+from gui import theme
+from gui.bookmarks import BookmarkPanel
 from gui.directory import NotebookTree
 from gui.find import FindBar, NotebookFindDialog
 from gui.formatting import FormattingBar
 from gui.index import PageDirectoryDialog
+from gui.insert import (
+    ChartDialog, ExportSiteDialog, InsertTableDialog, InsertVariableDialog,
+)
+from gui.navigate import GoToPageDialog
+from gui.preferences import PreferencesDialog
 from gui.tabs import PageTabs
-from notebook import Notebook
+from gui.tools import LinkReportDialog, WordCountDialog, count_words
+from notebookmodel import Notebook
+from page import FormatSpan, PageDocument
+from settings import Settings
 
 __all__ = ["MainWindow"]
 
@@ -38,14 +54,33 @@ def _valid_name(name: str) -> bool:
 
 
 class MainWindow(QMainWindow):
-    def __init__(self) -> None:
+    def __init__(self, restore_last: bool = True) -> None:
         super().__init__()
         self.setWindowTitle("Cordage")
+        self._restore_last = restore_last
 
         self.notebook: Notebook | None = None
+        self._history: list[Path] = []
+        self._history_pos: int = -1
+        self._navigating: bool = False
+        self._preview_server = None        # local website-preview HTTP server
+        self._last_export_dir: str | None = None
+
+        self.settings = Settings.load()
+        # Apply the theme to the whole application before building chrome so
+        # the first paint is themed (dark by default).
+        app = QApplication.instance()
+        if app is not None:
+            theme.apply(app, self.settings.theme)
+
+        # Action registry for rebindable shortcuts.
+        self._actions: dict[str, QAction] = {}
+        self._action_defaults: dict[str, str] = {}
+        self._action_labels: dict[str, str] = {}
 
         self.tree = NotebookTree(self)
         self.tabs = PageTabs(self)
+        self.tabs.apply_settings(self.settings)
         self.tree.pageActivated.connect(self._open_path)
         self.tree.newPageRequested.connect(self._new_page_in)
         self.tree.newFolderRequested.connect(self._new_folder_in)
@@ -60,7 +95,27 @@ class MainWindow(QMainWindow):
         splitter.setStretchFactor(0, 0)
         splitter.setStretchFactor(1, 1)
         splitter.setSizes([240, 760])
-        self.setCentralWidget(splitter)
+
+        # Bookmark side panel: a thin toggle strip at the right edge, the
+        # list itself collapsed by default. Not menu-driven.
+        self.bookmark_panel = BookmarkPanel(self)
+        self.bookmark_panel.pageRequested.connect(self._open_bookmark)
+
+        # The find bar lives below the splitter (two rows, hidden by default).
+        self.find_bar = FindBar(self)
+        central = QWidget(self)
+        central_layout = QVBoxLayout(central)
+        central_layout.setContentsMargins(0, 0, 0, 0)
+        central_layout.setSpacing(0)
+        row = QWidget(central)
+        row_layout = QHBoxLayout(row)
+        row_layout.setContentsMargins(0, 0, 0, 0)
+        row_layout.setSpacing(0)
+        row_layout.addWidget(splitter, 1)
+        row_layout.addWidget(self.bookmark_panel)
+        central_layout.addWidget(row, 1)
+        central_layout.addWidget(self.find_bar)
+        self.setCentralWidget(central)
 
         self.statusBar().showMessage("No notebook open")
         self._build_menus()
@@ -69,12 +124,50 @@ class MainWindow(QMainWindow):
         self.addToolBar(self.format_bar)
         self.addToolBarBreak()
         self._build_toolbar()
-        # Find bar docks at the bottom of the window, hidden until Ctrl+F.
-        self.find_bar = FindBar(self)
-        self.addToolBar(Qt.ToolBarArea.BottomToolBarArea, self.find_bar)
+        # Register the ribbon's actions so they show up in the Shortcuts
+        # preference and respect user overrides.
+        for action_id, action, default, label in self.format_bar.shortcut_actions():
+            self._register_action(action_id, action, default, label)
+        self._apply_shortcuts()
         self.resize(1000, 700)
 
-        self._restore_last_notebook()
+        # Dev style inspector: hover any widget and press Ctrl+Alt+I to print its
+        # class chain / objectName / QSS selectors / parents to the console — for
+        # figuring out how to target it in gui/theme.py.
+        self._inspect_shortcut = QShortcut(QKeySequence("Ctrl+Alt+I"), self)
+        self._inspect_shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
+        self._inspect_shortcut.activated.connect(self._inspect_at_cursor)
+
+        if self._restore_last:
+            self._restore_last_notebook()
+
+    @staticmethod
+    def _inspect_at_cursor() -> None:
+        """Print the widget under the cursor and how QSS can target it."""
+        widget = QApplication.widgetAt(QCursor.pos())
+        if widget is None:
+            print("[inspect] no widget under cursor")
+            return
+        mo, chain = widget.metaObject(), []
+        while mo:
+            chain.append(mo.className())
+            mo = mo.superClass()
+        print(f"\n[inspect] {chain[0]}  objectName={widget.objectName()!r}")
+        print("  QSS class selectors (most specific first):", "  ".join(chain))
+        if widget.objectName():
+            print("  precise selector:", f"{chain[0]}#{widget.objectName()}")
+        props = [bytes(p).decode() for p in widget.dynamicPropertyNames()]
+        if props:
+            print("  dynamic properties (-> [prop=...]):", props)
+        parents, parent = [], widget.parentWidget()
+        while parent is not None:
+            parents.append(parent.metaObject().className())
+            parent = parent.parentWidget()
+        print("  parents (-> ancestor selectors):", " < ".join(parents) or "(none)")
+        pal = widget.palette()
+        print("  palette Base/Text/Window:",
+              pal.base().color().name(), pal.text().color().name(),
+              pal.window().color().name())
 
     # ---- chrome -------------------------------------------------------
 
@@ -82,82 +175,235 @@ class MainWindow(QMainWindow):
         bar = self.menuBar()
 
         file_menu = bar.addMenu("&File")
-        self._add(file_menu, "&New Notebook...", self.new_notebook, "Ctrl+Shift+N")
-        self._add(file_menu, "Open &Notebook...", self.open_notebook, "Ctrl+Shift+O")
+        self._add(file_menu, "file.new_notebook", "&New Notebook...",
+                  self.new_notebook, "Ctrl+Shift+N")
+        self._add(file_menu, "file.open_notebook", "Open &Notebook...",
+                  self.open_notebook, "Ctrl+Shift+O")
         file_menu.addSeparator()
         self.new_page_action = self._add(
-            file_menu, "New &Page...", self.new_page, QKeySequence.StandardKey.New
+            file_menu, "file.new_page", "New &Page...", self.new_page,
+            QKeySequence.StandardKey.New,
         )
         self.open_page_action = self._add(
-            file_menu, "&Open Page...", self.open_page, QKeySequence.StandardKey.Open
+            file_menu, "file.open_page", "&Open Page...", self.open_page,
+            QKeySequence.StandardKey.Open,
         )
         self.new_page_action.setEnabled(False)
         self.open_page_action.setEnabled(False)
         file_menu.addSeparator()
         self.new_folder_action = self._add(
-            file_menu, "New &Folder...", self._new_folder_active
+            file_menu, "file.new_folder", "New &Folder...",
+            self._new_folder_active,
         )
         self.rename_page_action = self._add(
-            file_menu, "&Rename Page...", self._rename_active
+            file_menu, "file.rename_page", "&Rename Page...",
+            self._rename_active,
         )
         self.delete_page_action = self._add(
-            file_menu, "&Delete Page", self._delete_active
+            file_menu, "file.delete_page", "&Delete Page",
+            self._delete_active,
         )
         for action in (self.new_folder_action, self.rename_page_action,
                        self.delete_page_action):
             action.setEnabled(False)
         file_menu.addSeparator()
-        self._add(file_menu, "&Save", self._save_current, QKeySequence.StandardKey.Save)
+        self._add(file_menu, "file.save", "&Save", self._save_current,
+                  QKeySequence.StandardKey.Save)
         file_menu.addSeparator()
-        self._add(file_menu, "&Quit", self.close, QKeySequence.StandardKey.Quit)
+        self.export_site_action = self._add(
+            file_menu, "file.export_site", "Export to &Website...",
+            self.export_website,
+        )
+        self.preview_site_action = self._add(
+            file_menu, "file.preview_site", "Preview &Website",
+            self.preview_website,
+        )
+        self.export_site_action.setEnabled(False)
+        self.preview_site_action.setEnabled(False)
+        file_menu.addSeparator()
+        self.open_in_explorer_action = self._add(
+            file_menu, "file.open_in_explorer",
+            "Open Notebook in File &Explorer", self.open_in_explorer,
+        )
+        self.open_in_explorer_action.setEnabled(False)
+        file_menu.addSeparator()
+        self._add(file_menu, "file.quit", "&Quit", self.close,
+                  QKeySequence.StandardKey.Quit)
 
         edit_menu = bar.addMenu("&Edit")
-        self._add(edit_menu, "&Undo", lambda: self._on_editor("undo"),
+        self._add(edit_menu, "edit.undo", "&Undo",
+                  lambda: self._on_editor("undo"),
                   QKeySequence.StandardKey.Undo)
-        self._add(edit_menu, "&Redo", lambda: self._on_editor("redo"),
+        self._add(edit_menu, "edit.redo", "&Redo",
+                  lambda: self._on_editor("redo"),
                   QKeySequence.StandardKey.Redo)
         edit_menu.addSeparator()
-        self._add(edit_menu, "Cu&t", lambda: self._on_editor("cut"),
+        self._add(edit_menu, "edit.cut", "Cu&t",
+                  lambda: self._on_editor("cut"),
                   QKeySequence.StandardKey.Cut)
-        self._add(edit_menu, "&Copy", lambda: self._on_editor("copy"),
+        self._add(edit_menu, "edit.copy", "&Copy",
+                  lambda: self._on_editor("copy"),
                   QKeySequence.StandardKey.Copy)
-        self._add(edit_menu, "&Paste", lambda: self._on_editor("paste"),
+        self._add(edit_menu, "edit.paste", "&Paste",
+                  lambda: self._on_editor("paste"),
                   QKeySequence.StandardKey.Paste)
-        self._add(edit_menu, "Select &All", lambda: self._on_editor("selectAll"),
+        self._add(edit_menu, "edit.select_all", "Select &All",
+                  lambda: self._on_editor("selectAll"),
                   QKeySequence.StandardKey.SelectAll)
         edit_menu.addSeparator()
-        self._add(edit_menu, "&Find...", self.show_find,
-                  QKeySequence.StandardKey.Find)
-        self._add(edit_menu, "Find && &Replace...", self.show_replace,
-                  QKeySequence.StandardKey.Replace)
-        self._add(edit_menu, "Find in &Notebook...", self.find_in_notebook,
-                  "Ctrl+Shift+F")
+        self._add(edit_menu, "edit.preferences", "&Preferences...",
+                  self.open_preferences,
+                  QKeySequence.StandardKey.Preferences)
 
         insert_menu = bar.addMenu("&Insert")
-        self._add(insert_menu, "&Link...", self.insert_link, "Ctrl+K")
+        self._add(insert_menu, "insert.link", "&Link...", self.insert_link,
+                  "Ctrl+K")
+        self._add(insert_menu, "insert.table", "&Table...",
+                  self.insert_table, "Ctrl+Shift+T")
+        self._add(insert_menu, "insert.checklist", "&Checklist",
+                  self.insert_checklist, "Ctrl+Shift+L")
+        self._add(insert_menu, "insert.chart", "C&hart...",
+                  self.insert_chart, "Ctrl+Shift+G")
+        self._add(insert_menu, "insert.calendar", "Ca&lendar",
+                  self.insert_calendar, "Ctrl+Shift+E")
+        self._add(insert_menu, "insert.image", "&Image...",
+                  self.insert_image, "Ctrl+Shift+I")
+        self._add(insert_menu, "insert.video", "&Video...",
+                  self.insert_video)
+        self._add(insert_menu, "insert.music", "&Music...",
+                  self.insert_music)
+        self._add(insert_menu, "insert.variable", "External &Variable...",
+                  self.insert_variable, "Ctrl+Shift+V")
         tools_menu = bar.addMenu("&Tools")
-        self._add(tools_menu, "Page &Directory...", self.open_page_directory,
-                  "Ctrl+P")
-        bar.addMenu("&Navigate")  # placeholder
-        bar.addMenu("&Help")  # placeholder
+        self._add(tools_menu, "tools.page_directory", "Page &Directory...",
+                  self.open_page_directory, "Ctrl+P")
+        self._add(tools_menu, "tools.word_count", "&Word Count...",
+                  self.open_word_count, "Ctrl+Shift+W")
+        self._add(tools_menu, "tools.prune_attachments",
+                  "Remove &Unused Attachments", self.prune_attachments)
+        tools_menu.addSeparator()
+        self._add(tools_menu, "tools.find", "&Find...", self.show_find,
+                  QKeySequence.StandardKey.Find)
+        self._add(tools_menu, "tools.replace", "Find && &Replace...",
+                  self.show_replace, QKeySequence.StandardKey.Replace)
+        self._add(tools_menu, "tools.find_in_notebook", "Find in &Notebook...",
+                  self.find_in_notebook, "Ctrl+Shift+F")
+        tools_menu.addSeparator()
+        self.incoming_links_action = self._add(
+            tools_menu, "tools.incoming_links", "&Incoming Links",
+            self.show_incoming_links, "Ctrl+Alt+I",
+        )
+        self.outgoing_links_action = self._add(
+            tools_menu, "tools.outgoing_links", "&Outgoing Links",
+            self.show_outgoing_links, "Ctrl+Alt+O",
+        )
+        self.incoming_links_action.setEnabled(False)
+        self.outgoing_links_action.setEnabled(False)
+        nav_menu = bar.addMenu("&Navigate")
+        self.back_action = self._add(nav_menu, "navigate.back", "&Back",
+                                     self.back, "Alt+Left")
+        self.forward_action = self._add(nav_menu, "navigate.forward",
+                                        "&Forward", self.forward, "Alt+Right")
+        nav_menu.addSeparator()
+        self._add(nav_menu, "navigate.go_to_page", "&Go to Page...",
+                  self.go_to_page, "Ctrl+G")
+        self.home_action = self._add(nav_menu, "navigate.home", "&Home",
+                                     self.go_home, "Alt+Home")
+        self.home_action.setEnabled(False)
+        help_menu = bar.addMenu("&Help")
+        self._add(help_menu, "help.user_guide", "&User Guide",
+                  self.open_user_guide, "F1")
+        self.back_action.setEnabled(False)
+        self.forward_action.setEnabled(False)
 
     def _build_toolbar(self) -> None:
         toolbar = self.addToolBar("Main")
         toolbar.setMovable(False)
+        back_btn = QAction("◀", self)
+        back_btn.setToolTip("Back (Alt+Left)")
+        back_btn.triggered.connect(self.back)
+        toolbar.addAction(back_btn)
+        forward_btn = QAction("▶", self)
+        forward_btn.setToolTip("Forward (Alt+Right)")
+        forward_btn.triggered.connect(self.forward)
+        toolbar.addAction(forward_btn)
+        home_btn = QAction("⌂", self)
+        home_btn.setToolTip("Home (Alt+Home)")
+        home_btn.triggered.connect(self.go_home)
+        toolbar.addAction(home_btn)
+        self._back_tb = back_btn
+        self._forward_tb = forward_btn
+        self._home_tb = home_btn
+        self._back_tb.setEnabled(False)
+        self._forward_tb.setEnabled(False)
+        self._home_tb.setEnabled(False)
+        # The nav glyphs are small click targets — enlarge their tool buttons.
+        for action in (back_btn, forward_btn, home_btn):
+            button = toolbar.widgetForAction(action)
+            if button is not None:
+                button.setMinimumSize(36, 30)
+                font = button.font()
+                font.setPointSize(max(font.pointSize() + 4, 14))
+                button.setFont(font)
+        toolbar.addSeparator()
         new_page = QAction("New Page", self)
         new_page.triggered.connect(self.new_page)
         toolbar.addAction(new_page)
         save = QAction("Save", self)
         save.triggered.connect(self._save_current)
         toolbar.addAction(save)
+        toolbar.addSeparator()
+        prefs = QAction("Preferences", self)
+        prefs.setToolTip("Preferences (Ctrl+,)")
+        prefs.triggered.connect(self.open_preferences)
+        toolbar.addAction(prefs)
+        # Push the Bookmarks toggle to the far right of the toolbar.
+        spacer = QWidget(self)
+        spacer.setSizePolicy(QSizePolicy.Policy.Expanding,
+                             QSizePolicy.Policy.Preferred)
+        toolbar.addWidget(spacer)
+        self.bookmark_action = QAction("🔖", self)
+        self.bookmark_action.setCheckable(True)
+        self.bookmark_action.setToolTip("Bookmarks")
+        self.bookmark_action.toggled.connect(self.bookmark_panel.set_open)
+        toolbar.addAction(self.bookmark_action)
+        button = toolbar.widgetForAction(self.bookmark_action)
+        if button is not None:
+            button.setMinimumSize(36, 30)
 
-    def _add(self, menu, text, slot, shortcut=None) -> QAction:
+    def _add(self, menu, action_id, text, slot, shortcut=None) -> QAction:
         action = QAction(text, self)
-        if shortcut is not None:
-            action.setShortcut(shortcut)
         action.triggered.connect(slot)
+        default_str = ""
+        if shortcut is not None:
+            seq = QKeySequence(shortcut)
+            action.setShortcut(seq)
+            default_str = seq.toString()
+        if action_id:
+            label = text.replace("&", "").replace("...", "").strip()
+            self._register_action(action_id, action, default_str, label)
         menu.addAction(action)
         return action
+
+    def _register_action(self, action_id: str, action: QAction,
+                         default: str, label: str) -> None:
+        action.setObjectName(action_id)
+        self._actions[action_id] = action
+        self._action_defaults[action_id] = default
+        self._action_labels[action_id] = label
+
+    def _apply_shortcuts(self) -> None:
+        for action_id, action in self._actions.items():
+            override = self.settings.shortcuts.get(action_id)
+            if override is not None:
+                action.setShortcut(QKeySequence(override))
+            else:
+                default = self._action_defaults.get(action_id, "")
+                action.setShortcut(QKeySequence(default))
+
+    def _shortcut_registry(self) -> list[tuple[str, str, str]]:
+        return [(aid, self._action_defaults[aid], self._action_labels[aid])
+                for aid in self._actions]
 
     # ---- helpers ------------------------------------------------------
 
@@ -194,37 +440,121 @@ class MainWindow(QMainWindow):
         self.tree.select_path(path)
         enabled = path is not None
         for action in (self.new_folder_action, self.rename_page_action,
-                       self.delete_page_action):
+                       self.delete_page_action, self.incoming_links_action,
+                       self.outgoing_links_action):
             action.setEnabled(enabled)
         self.format_bar.attach(self.tabs.current_editor())
         self.find_bar.attach(self.tabs.current_editor())
+        rel = None
+        if path is not None and self.notebook is not None:
+            try:
+                rel = self.notebook.rel_id(Path(path))
+            except ValueError:
+                pass
+        self.bookmark_panel.set_current(rel)
+        if path is not None and not self._navigating:
+            self._record_visit(Path(path))
+        self._update_history_actions()
+
+    def _record_visit(self, path: Path) -> None:
+        if (self._history_pos >= 0
+                and self._history[self._history_pos] == path):
+            return
+        self._history = self._history[: self._history_pos + 1]
+        self._history.append(path)
+        self._history_pos = len(self._history) - 1
+
+    def _update_history_actions(self) -> None:
+        can_back = self._history_pos > 0
+        can_fwd = self._history_pos < len(self._history) - 1
+        self.back_action.setEnabled(can_back)
+        self.forward_action.setEnabled(can_fwd)
+        self._back_tb.setEnabled(can_back)
+        self._forward_tb.setEnabled(can_fwd)
+
+    def back(self) -> None:
+        if self._history_pos <= 0 or self.notebook is None:
+            return
+        self._history_pos -= 1
+        self._navigate_to_history()
+
+    def forward(self) -> None:
+        if (self._history_pos >= len(self._history) - 1
+                or self.notebook is None):
+            return
+        self._history_pos += 1
+        self._navigate_to_history()
+
+    def _navigate_to_history(self) -> None:
+        target = self._history[self._history_pos]
+        if not target.exists():
+            return
+        self._navigating = True
+        try:
+            self.tabs.open_page(self.notebook.page_at(target))
+        finally:
+            self._navigating = False
+        self._update_history_actions()
 
     def _show_status(self, message: str) -> None:
         self.statusBar().showMessage(message or (
             self.notebook.name if self.notebook else "No notebook open"
         ))
 
-    def _set_notebook(self, notebook: Notebook) -> None:
+    def _set_notebook(self, notebook: Notebook, remember: bool = True) -> None:
         self.tabs.set_notebook(notebook)
         self.notebook = notebook
+        self._history = []
+        self._history_pos = -1
         self.tree.set_notebook(notebook.path)
         self.new_page_action.setEnabled(True)
         self.open_page_action.setEnabled(True)
+        self.open_in_explorer_action.setEnabled(True)
+        self.export_site_action.setEnabled(True)
         self.setWindowTitle(f"{notebook.name} - Cordage")
         self.statusBar().showMessage(f"Notebook: {notebook.name}")
-        QSettings().setValue(_LAST_NOTEBOOK_KEY, str(notebook.path))
+        if remember:
+            QSettings().setValue(_LAST_NOTEBOOK_KEY, str(notebook.path))
+        self.bookmark_panel.set_notebook(notebook)
+        self._update_home_action()
+
+    def _update_home_action(self) -> None:
+        target = self._home_page_path()
+        enabled = target is not None and target.exists()
+        self.home_action.setEnabled(enabled)
+        if hasattr(self, "_home_tb"):
+            self._home_tb.setEnabled(enabled)
+
+    def _home_page_path(self) -> Path | None:
+        if self.notebook is None or not self.notebook.home_page:
+            return None
+        return self.notebook.page_for_id(self.notebook.home_page).path
 
     def _restore_last_notebook(self) -> None:
         last = QSettings().value(_LAST_NOTEBOOK_KEY)
         if not last:
             return
         path = Path(str(last))
-        if path.is_dir():
-            self._set_notebook(Notebook.open(path))
+        if not path.is_dir():
+            return
+        self._set_notebook(Notebook.open(path))
+        # Open the notebook's home page (if any) as the landing tab.
+        target = self._home_page_path()
+        if target is not None and target.exists():
+            self.tabs.open_page(self.notebook.page_at(target))
 
     def _open_path(self, path: Path) -> None:
         if self.notebook is not None:
             self.tabs.open_page(self.notebook.page_at(path))
+
+    def _open_bookmark(self, rel: str) -> None:
+        if self.notebook is None:
+            return
+        page = self.notebook.page_for_id(rel)
+        if page.exists():
+            self.tabs.open_page(page)
+        else:
+            self._show_status(f"Missing bookmarked page: {rel}")
 
     def show_find(self) -> None:
         if self.tabs.current_editor() is not None:
@@ -259,12 +589,265 @@ class MainWindow(QMainWindow):
         active = self.tabs.active_path()
         self._reopen(paths, active, lambda p: Path(p))
 
+    def insert_checklist(self) -> None:
+        editor = self.tabs.current_editor()
+        if editor is None:
+            QMessageBox.information(self, "No page", "Open a page first.")
+            return
+        editor.insert_checklist()
+
+    def insert_chart(self) -> None:
+        editor = self.tabs.current_editor()
+        if editor is None or self.notebook is None:
+            QMessageBox.information(self, "No page", "Open a page first.")
+            return
+        dialog = ChartDialog(parent=self)
+        if dialog.exec() and dialog.spec is not None:
+            editor.insert_chart(dialog.spec)
+
+    def insert_calendar(self) -> None:
+        editor = self.tabs.current_editor()
+        if editor is None:
+            QMessageBox.information(self, "No page", "Open a page first.")
+            return
+        editor.insert_calendar()
+
     def insert_link(self) -> None:
         editor = self.tabs.current_editor()
         if editor is None:
             QMessageBox.information(self, "No page", "Open a page first.")
             return
         editor.add_link()
+
+    def insert_variable(self) -> None:
+        editor = self.tabs.current_editor()
+        if editor is None or self.notebook is None:
+            QMessageBox.information(self, "No page", "Open a page first.")
+            return
+        dialog = InsertVariableDialog(
+            self.notebook, editor.page,
+            self.settings.variable_sigil, self
+        )
+        if dialog.exec() and dialog.formula:
+            editor.insert_expression(dialog.formula)
+
+    def insert_table(self) -> None:
+        editor = self.tabs.current_editor()
+        if editor is None:
+            QMessageBox.information(self, "No page", "Open a page first.")
+            return
+        dialog = InsertTableDialog(self)
+        if dialog.exec():
+            editor.insert_table(dialog.rows, dialog.cols, dialog.name)
+
+    def prune_attachments(self) -> None:
+        if self.notebook is None:
+            return
+        # Flush unsaved edits so on-disk pages reflect current references.
+        self.tabs.flush_all()
+        removed = self.notebook.prune_attachments()
+        QMessageBox.information(
+            self, "Remove Unused Attachments",
+            "No unused attachments found." if removed == 0
+            else f"Removed {removed} unused attachment"
+                 f"{'s' if removed != 1 else ''}.")
+
+    def insert_image(self) -> None:
+        editor = self.tabs.current_editor()
+        if editor is None or self.notebook is None:
+            QMessageBox.information(self, "No page", "Open a page first.")
+            return
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Insert Image", "",
+            "Images (*.png *.jpg *.jpeg *.gif *.bmp *.webp);;All files (*)")
+        if path:
+            editor.insert_image(path)
+
+    def insert_video(self) -> None:
+        editor = self.tabs.current_editor()
+        if editor is None or self.notebook is None:
+            QMessageBox.information(self, "No page", "Open a page first.")
+            return
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Insert Video", "",
+            "Videos (*.mp4 *.webm *.mov *.avi *.mkv *.m4v);;All files (*)")
+        if path:
+            editor.insert_video(path)
+
+    def insert_music(self) -> None:
+        editor = self.tabs.current_editor()
+        if editor is None or self.notebook is None:
+            QMessageBox.information(self, "No page", "Open a page first.")
+            return
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Insert Music", "",
+            "Audio (*.mp3 *.wav *.ogg *.flac *.m4a *.aac);;All files (*)")
+        if path:
+            editor.insert_music(path)
+
+    def open_preferences(self) -> None:
+        dialog = PreferencesDialog(self.settings, self._shortcut_registry(),
+                                   self, notebook=self.notebook)
+        if dialog.exec():
+            self.settings = dialog.result_settings()
+            self.settings.save()
+            # Re-theme the whole app first, then push settings to editors so
+            # they re-derive accent colors for the (possibly new) theme.
+            app = QApplication.instance()
+            if app is not None:
+                theme.apply(app, self.settings.theme)  # re-themes title bars too
+            self.tabs.apply_settings(self.settings)
+            self._apply_shortcuts()
+            if self.notebook is not None:
+                home_change = dialog.result_home_page()
+                if home_change is not None:
+                    self.notebook.home_page = home_change
+            self._update_home_action()
+
+    def go_home(self) -> None:
+        target = self._home_page_path()
+        if target is None or not target.exists():
+            return
+        self.tabs.open_page(self.notebook.page_at(target))
+
+    def go_to_page(self) -> None:
+        if self.notebook is None:
+            QMessageBox.information(self, "No notebook",
+                                    "Create or open a notebook first.")
+            return
+        labels = self.notebook.page_labels()
+        if not labels:
+            QMessageBox.information(self, "No pages",
+                                    "This notebook has no pages yet.")
+            return
+        dialog = GoToPageDialog(labels, self)
+        if dialog.exec() and dialog.selected:
+            self.tabs.open_page(self.notebook.page_for_id(dialog.selected))
+
+    def open_user_guide(self) -> None:
+        """Open the bundled help notebook in a new window (doesn't disturb
+        the user's current notebook or the saved last-notebook pointer)."""
+        from resources import resource_path
+        help_path = resource_path("help_notebook")
+        if not help_path.is_dir():
+            QMessageBox.information(self, "Help unavailable",
+                                    "The help notebook is missing from this "
+                                    "install.")
+            return
+        window = MainWindow(restore_last=False)
+        window._set_notebook(Notebook.open(help_path), remember=False)
+        target = window._home_page_path()
+        if target is not None and target.exists():
+            window.tabs.open_page(window.notebook.page_at(target))
+        window.show()
+        # Keep a reference so the help window isn't garbage-collected.
+        self._help_window = window
+
+    def open_in_explorer(self) -> None:
+        if self.notebook is None:
+            return
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.notebook.path)))
+
+    def export_website(self) -> None:
+        if self.notebook is None:
+            return
+        dialog = ExportSiteDialog(self, current_theme=self.settings.theme)
+        if not dialog.exec():
+            return
+        folder, theme_name, preview = dialog.result()
+        self.tabs.flush_all()  # write unsaved edits so the export sees them
+        from gui.site_export import export_site
+        try:
+            count = export_site(
+                self.notebook, folder, theme_name,
+                sigil=self.settings.variable_sigil,
+                degrees=(self.settings.trig_units == "degrees"))
+        except Exception as exc:  # surface any render/IO failure to the user
+            QMessageBox.critical(self, "Export to Website",
+                                 f"Export failed:\n{exc}")
+            return
+        self._last_export_dir = folder
+        self.preview_site_action.setEnabled(True)
+        self.statusBar().showMessage(f"Exported {count} pages to {folder}")
+        if preview:
+            self.preview_website()
+
+    def preview_website(self) -> None:
+        directory = getattr(self, "_last_export_dir", None)
+        if not directory:
+            return
+        if self._preview_server is None:
+            from gui.site_export import PreviewServer
+            self._preview_server = PreviewServer()
+        url = self._preview_server.start(directory)
+        QDesktopServices.openUrl(QUrl(url))
+
+    def show_incoming_links(self) -> None:
+        editor = self.tabs.current_editor()
+        if editor is None or self.notebook is None:
+            return
+        page = editor.page
+        rel = self.notebook.rel_id(page.path)
+        pages = self.notebook.incoming_links(rel)
+        items = [(self.notebook.rel_id(p.path),
+                  self.notebook.rel_id(p.path)) for p in pages]
+        dialog = LinkReportDialog(
+            "Incoming Links", f"Pages linking to {page.name}:", items, self
+        )
+        dialog.pageRequested.connect(
+            lambda rel: self.tabs.open_page(self.notebook.page_for_id(rel))
+        )
+        dialog.exec()
+
+    def show_outgoing_links(self) -> None:
+        editor = self.tabs.current_editor()
+        if editor is None or self.notebook is None:
+            return
+        page = editor.page
+        # Use the live editor doc so unsaved edits are reflected.
+        editor.save()
+        out = self.notebook.outgoing_links(page)
+        items: list[tuple[str, str | None]] = []
+        for link, target, text in out:
+            display = f"{text}  →  {link.target}"
+            if target is None:
+                display += "  (missing)"
+                items.append((display, None))
+            else:
+                items.append((display, link.target))
+        dialog = LinkReportDialog(
+            "Outgoing Links", f"Links on {page.name}:", items, self
+        )
+        dialog.pageRequested.connect(
+            lambda rel: self.tabs.open_page(self.notebook.page_for_id(rel))
+        )
+        dialog.exec()
+
+    @staticmethod
+    def _seed_document(name: str) -> PageDocument:
+        today = date.today().isoformat()
+        text = f"{name}\n{today}\n\n"
+        formats = [FormatSpan(start=0, end=len(name), bold=True, font_size=16)]
+        return PageDocument(text=text, formats=formats)
+
+    def open_word_count(self) -> None:
+        if self.notebook is None:
+            QMessageBox.information(self, "No notebook",
+                                    "Create or open a notebook first.")
+            return
+        # Flush any pending edits so on-disk counts reflect what the user sees.
+        self.tabs.flush_all()
+        editor = self.tabs.current_editor()
+        if editor is not None:
+            current_label = editor.page.name
+            current_count = count_words(editor.toPlainText())
+        else:
+            current_label = "(no page open)"
+            current_count = 0
+        pages = self.notebook.pages()
+        total = sum(count_words(p.read_document().full_text()) for p in pages)
+        WordCountDialog(current_label, current_count, len(pages), total,
+                        self).exec()
 
     def open_page_directory(self) -> None:
         if self.notebook is None:
@@ -301,7 +884,14 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Already exists",
                                 f"'{name}' already exists in that folder.")
             return
-        self._set_notebook(Notebook.create(target))
+        notebook = Notebook.create(target)
+        # Every new notebook gets a Home landing page.
+        home = notebook.create_page("Home")
+        if self.settings.new_page_seed:
+            home.write_document(self._seed_document("Home"))
+        notebook.home_page = notebook.rel_id(home.path)
+        self._set_notebook(notebook)
+        self.tabs.open_page(home)
 
     def open_notebook(self) -> None:
         path = QFileDialog.getExistingDirectory(self, "Open notebook folder")
@@ -339,6 +929,8 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Already exists",
                                 f"A page named '{name}' already exists here.")
             return
+        if self.settings.new_page_seed:
+            page.write_document(self._seed_document(name))
         self.tabs.open_page(page)
 
     def _new_folder_in(self, parent: Path) -> None:
@@ -391,6 +983,8 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "Rename failed", str(exc))
             return
         self._reopen(open_paths, active, remap)
+        self._update_home_action()
+        self.bookmark_panel.refresh()
 
     @staticmethod
     def _folder_remap(old: Path, new: Path):
@@ -446,6 +1040,8 @@ class MainWindow(QMainWindow):
         # Reopen survivors (deleted paths no longer exist, so they drop out)
         # so remaining pages reflect the cleaned-up links.
         self._reopen(open_paths, active, lambda p: Path(p))
+        self._update_home_action()
+        self.bookmark_panel.refresh()
 
     def open_page(self) -> None:
         if self.notebook is None:

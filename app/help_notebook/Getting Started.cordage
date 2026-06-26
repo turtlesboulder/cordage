@@ -1,0 +1,248 @@
+{
+ "version": 2,
+ "blocks": [
+  {
+   "kind": "text",
+   "text": "Getting Started\nWelcome to Cordage — a desktop personal-wiki and note-taking editor. Cordage is built for people who want low-friction notes that are easy to organise and easy to navigate, without locking you into a markup language like Markdown.\n\nThe model is simple: a notebook is a folder on disk; a page is a file inside it. Each page is stored as a small JSON document, so the format can grow with new features (formatting, links, arithmetic) over time while staying our own.\n\n\nYour first notebook\nPick File → New Notebook…, choose where to put it, and give it a name. Cordage creates a folder and an initial Home page inside it. The Home page is what opens when you launch Cordage with that notebook remembered, and the ⌂ button on the toolbar jumps back to it.\n\n\nYour first page\nUse File → New Page… (Ctrl+N) to add a page. You can put pages in subfolders by right-clicking a folder in the tree on the left and choosing New Page… — Cordage uses the folder structure as a way to organise topics, but page names still link to each other regardless of where they live.\n\n\nLinking, just by typing\nType the exact name of another page anywhere in your text and it becomes a clickable link. See Automatic Linking for the rules, and Manual Links for explicit control.\n\n\nArithmetic\nCordage has a small spreadsheet-style arithmetic system. Type days = 7 on its own line, then later somewhere type days * 24 and press the evaluate key (default Return) — it turns into 168. Change days and the result follows. Full details on Arithmetic and Arithmetic Functions.\n\n\nWhere to go from here\nEach of the help pages below covers one area in depth:\n\n• Notebooks and Pages — the file-system model and the tree.\n\n• Editing Text — typing, undo/redo, autosave.\n\n• Formatting — the ribbon, bold/italic/colors.\n\n• Automatic Linking and Manual Links — link behaviour.\n\n• Navigation — tabs, history, the tree.\n\n• Search and Replace — find bar and notebook-wide.\n\n• Arithmetic and Arithmetic Functions — variables and math.\n\n• Page Directory — quick page browser.\n\n• Preferences — every option explained.\n\n• Keyboard Shortcuts — the full default table.\n\n• Tips and Tricks — short workflow recipes.\n\n• Tables — grids, cells, and cell variables.\n\n• Images, Video and Music — embedding media.\n\n• Charts and Graphs — plot variables or CSV data.\n\n• Calendars — a month grid for dated notes.\n\n• Exporting a Website — share your notebook as a static site.\n\n",
+   "links": [
+    {
+     "start": 1194,
+     "end": 1211,
+     "target": "Automatic Linking",
+     "manual": true
+    },
+    {
+     "start": 1231,
+     "end": 1243,
+     "target": "Manual Links",
+     "manual": true
+    },
+    {
+     "start": 1520,
+     "end": 1530,
+     "target": "Arithmetic",
+     "manual": true
+    },
+    {
+     "start": 1535,
+     "end": 1555,
+     "target": "Arithmetic Functions",
+     "manual": true
+    },
+    {
+     "start": 1639,
+     "end": 1658,
+     "target": "Notebooks and Pages",
+     "manual": true
+    },
+    {
+     "start": 1700,
+     "end": 1712,
+     "target": "Editing Text",
+     "manual": true
+    },
+    {
+     "start": 1747,
+     "end": 1757,
+     "target": "Formatting",
+     "manual": true
+    },
+    {
+     "start": 1795,
+     "end": 1812,
+     "target": "Automatic Linking",
+     "manual": true
+    },
+    {
+     "start": 1817,
+     "end": 1829,
+     "target": "Manual Links",
+     "manual": true
+    },
+    {
+     "start": 1851,
+     "end": 1861,
+     "target": "Navigation",
+     "manual": true
+    },
+    {
+     "start": 1892,
+     "end": 1910,
+     "target": "Search and Replace",
+     "manual": true
+    },
+    {
+     "start": 1944,
+     "end": 1954,
+     "target": "Arithmetic",
+     "manual": true
+    },
+    {
+     "start": 1959,
+     "end": 1979,
+     "target": "Arithmetic Functions",
+     "manual": true
+    },
+    {
+     "start": 2005,
+     "end": 2019,
+     "target": "Page Directory",
+     "manual": true
+    },
+    {
+     "start": 2045,
+     "end": 2056,
+     "target": "Preferences",
+     "manual": true
+    },
+    {
+     "start": 2086,
+     "end": 2104,
+     "target": "Keyboard Shortcuts",
+     "manual": true
+    },
+    {
+     "start": 2134,
+     "end": 2149,
+     "target": "Tips and Tricks",
+     "manual": true
+    },
+    {
+     "start": 2179,
+     "end": 2185,
+     "target": "Tables",
+     "manual": true
+    },
+    {
+     "start": 2225,
+     "end": 2248,
+     "target": "Images, Video and Music",
+     "manual": true
+    },
+    {
+     "start": 2271,
+     "end": 2288,
+     "target": "Charts and Graphs",
+     "manual": true
+    },
+    {
+     "start": 2322,
+     "end": 2331,
+     "target": "Calendars",
+     "manual": true
+    },
+    {
+     "start": 2367,
+     "end": 2386,
+     "target": "Exporting a Website",
+     "manual": true
+    }
+   ],
+   "formats": [
+    {
+     "start": 0,
+     "end": 16,
+     "bold": true,
+     "font_size": 18.0
+    },
+    {
+     "start": 269,
+     "end": 327,
+     "bold": true
+    },
+    {
+     "start": 482,
+     "end": 503,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 508,
+     "end": 512,
+     "bold": true
+    },
+    {
+     "start": 515,
+     "end": 528,
+     "bold": true
+    },
+    {
+     "start": 614,
+     "end": 618,
+     "bold": true
+    },
+    {
+     "start": 769,
+     "end": 786,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 790,
+     "end": 794,
+     "bold": true
+    },
+    {
+     "start": 797,
+     "end": 806,
+     "bold": true
+    },
+    {
+     "start": 808,
+     "end": 814,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 927,
+     "end": 936,
+     "bold": true
+    },
+    {
+     "start": 1074,
+     "end": 1099,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 1267,
+     "end": 1279,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 1341,
+     "end": 1349,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1393,
+     "end": 1402,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1439,
+     "end": 1445,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1463,
+     "end": 1466,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1475,
+     "end": 1479,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1558,
+     "end": 1581,
+     "bold": true,
+     "font_size": 14.0
+    }
+   ]
+  }
+ ]
+}

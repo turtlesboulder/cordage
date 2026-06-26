@@ -1,0 +1,4 @@
+# Development/test dependencies (the runtime deps live in requirements.txt).
+#   env\Scripts\python.exe -m pip install -r requirements-dev.txt
+pytest
+pytest-qt

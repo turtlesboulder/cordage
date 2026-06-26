@@ -1,0 +1,188 @@
+{
+ "version": 2,
+ "blocks": [
+  {
+   "kind": "text",
+   "text": "Preferences\nEdit → Preferences… (Ctrl+,) opens a two-tab dialog. Settings are stored globally (per-user via your OS settings store) except for the home page, which is per-notebook.\n\n\nGeneral tab\nFollow links on — single click, Ctrl++ click, or double-click. Defaults to single click.\n\nLink color — the color autolinks and untouched manual links use. You can still override it on individual links via the ribbon; that override sticks.\n\nSearch highlight color — the background color used to highlight find-bar matches.\n\nDefault font size — the size unformatted text renders at. The platform default is shown the first time you open the dialog.\n\nAutosave delay — how long Cordage waits after you stop typing before writing to disk, in milliseconds. 0 disables autosave entirely (use Ctrl+S or close the window to save).\n\nInsert page name and date on new pages — when checked, File → New Page… pre-fills the page with a title and today’s ISO date.\n\nVariable prefix (sigil) — optional character that Arithmetic definitions and references must start with. Set it to # if your prose tends to include things like x = 5 that you don’t want auto-treated as a variable. Empty by default.\n\nEvaluate expression key — the key that converts the expression at the cursor into a value. Defaults to Return — if the cursor isn’t on an expression, the key does its normal thing (a newline).\n\nAlso evaluate expressions automatically on autosave — when checked, the autosave tick also converts un-evaluated expressions across the page.\n\nTrig argument units — radians (default) or degrees. Affects sin, cos, tan; takes effect for both new evaluations and existing references (they recompute when you press OK).\n\nHome page — only shown when a notebook is open. Pick which page the ⌂ button (and the launch-restore) opens. See Notebooks and Pages.\n\n\nShortcuts tab\nEvery menu action and every ribbon button is listed here with its current key sequence. Click into a row and press the new combination — Cordage stores only the entries you changed, so a future update’s new defaults will apply unless you’ve specifically overridden them. The Reset Shortcuts to Defaults button below the table clears your overrides.\n\n\nReset to Defaults\nThe Reset to Defaults button at the bottom of the dialog restores every General field and clears every shortcut override.\n\n",
+   "links": [
+    {
+     "start": 995,
+     "end": 1005,
+     "target": "Arithmetic",
+     "manual": true
+    },
+    {
+     "start": 1802,
+     "end": 1821,
+     "target": "Notebooks and Pages",
+     "manual": true
+    }
+   ],
+   "formats": [
+    {
+     "start": 0,
+     "end": 11,
+     "bold": true,
+     "font_size": 18.0
+    },
+    {
+     "start": 12,
+     "end": 16,
+     "bold": true
+    },
+    {
+     "start": 19,
+     "end": 31,
+     "bold": true
+    },
+    {
+     "start": 33,
+     "end": 39,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 183,
+     "end": 194,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 195,
+     "end": 210,
+     "bold": true
+    },
+    {
+     "start": 227,
+     "end": 232,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 285,
+     "end": 295,
+     "bold": true
+    },
+    {
+     "start": 435,
+     "end": 457,
+     "bold": true
+    },
+    {
+     "start": 518,
+     "end": 535,
+     "bold": true
+    },
+    {
+     "start": 643,
+     "end": 657,
+     "bold": true
+    },
+    {
+     "start": 746,
+     "end": 747,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 780,
+     "end": 786,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 818,
+     "end": 856,
+     "bold": true
+    },
+    {
+     "start": 873,
+     "end": 877,
+     "bold": true
+    },
+    {
+     "start": 880,
+     "end": 889,
+     "bold": true
+    },
+    {
+     "start": 945,
+     "end": 968,
+     "bold": true
+    },
+    {
+     "start": 1060,
+     "end": 1061,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1105,
+     "end": 1110,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1178,
+     "end": 1201,
+     "bold": true
+    },
+    {
+     "start": 1281,
+     "end": 1287,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1372,
+     "end": 1423,
+     "bold": true
+    },
+    {
+     "start": 1515,
+     "end": 1534,
+     "bold": true
+    },
+    {
+     "start": 1575,
+     "end": 1578,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1580,
+     "end": 1583,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1585,
+     "end": 1588,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1689,
+     "end": 1698,
+     "bold": true
+    },
+    {
+     "start": 1825,
+     "end": 1838,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 2114,
+     "end": 2141,
+     "bold": true
+    },
+    {
+     "start": 2190,
+     "end": 2207,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 2212,
+     "end": 2229,
+     "bold": true
+    }
+   ]
+  }
+ ]
+}

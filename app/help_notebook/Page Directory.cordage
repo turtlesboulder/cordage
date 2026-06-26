@@ -1,0 +1,76 @@
+{
+ "version": 1,
+ "text": "Page Directory\nTools → Page Directory… (Ctrl+P) opens a searchable list of every page in the notebook, alphabetical by name.\n\n\nSearching\nType any substring and the list narrows. Case is ignored. Enter (or double-click) opens the highlighted result.\n\n\nDuplicate names\nTwo pages may share a name if they live in different folders — for example Recipes/Cake and Photos/Cake. The directory shows each of these pages prefixed by their folder path so you can tell them apart.\n\n\nWhen to use it vs Go to Page\nUse Page Directory when you want to scan the whole list, especially in a busy notebook. Use Go to Page (Ctrl+G) when you know roughly what you want — it picks the closest match on Enter without making you scroll. See Navigation.\n\n",
+ "links": [
+  {
+   "start": 718,
+   "end": 728,
+   "target": "Navigation",
+   "manual": true
+  }
+ ],
+ "formats": [
+  {
+   "start": 0,
+   "end": 14,
+   "bold": true,
+   "font_size": 18.0
+  },
+  {
+   "start": 15,
+   "end": 20,
+   "bold": true
+  },
+  {
+   "start": 23,
+   "end": 38,
+   "bold": true
+  },
+  {
+   "start": 40,
+   "end": 46,
+   "bold": true,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 127,
+   "end": 136,
+   "bold": true,
+   "font_size": 14.0
+  },
+  {
+   "start": 251,
+   "end": 266,
+   "bold": true,
+   "font_size": 14.0
+  },
+  {
+   "start": 342,
+   "end": 354,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 359,
+   "end": 370,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 472,
+   "end": 500,
+   "bold": true,
+   "font_size": 14.0
+  },
+  {
+   "start": 593,
+   "end": 603,
+   "bold": true
+  },
+  {
+   "start": 605,
+   "end": 611,
+   "bold": true,
+   "background": "#eef1f4"
+  }
+ ],
+ "expressions": []
+}

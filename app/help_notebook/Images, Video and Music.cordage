@@ -1,0 +1,76 @@
+{
+ "version": 2,
+ "blocks": [
+  {
+   "kind": "text",
+   "text": "Images, Video and Music\nCordage can embed images, video, and audio directly in a page. Inserted files are copied into the notebook (into an _attachments folder), so a notebook stays self-contained and portable.\n\n\nImages\nInsert → Image… (Ctrl+Shift+I) copies an image into the notebook and places it at the cursor; an oversized image is scaled down to fit the page width. Right-click an image for Resize Image… (with an aspect-ratio lock) or Delete Image.\n\n\nVideo\nInsert → Video… copies a video in and shows a poster placeholder. Click it to play inline. A control bar gives you play / pause, a seek slider (click anywhere on it to jump there), the current time, mute, a volume slider, and a close button. Left-clicking the picture also toggles play / pause. Right-click for Play / Pause, Resize Video…, or Delete Video.\n\n\nMusic\nInsert → Music… works the same way for audio files, showing a small music-note player with the same transport controls as video, minus the picture. Only one video or music clip plays at a time.\n\nVideo and music need the QtMultimedia component; if it is unavailable, Insert will say so.\n\n\nWhere files live, and cleaning up\nEvery inserted file is stored under _attachments at the notebook root (hidden from the page tree). Inserting a file that is already there won't make a second copy. When you delete a piece of media its copy stays on disk until you run Tools → Remove Unused Attachments, which deletes any attachment that no page references.\n\n",
+   "formats": [
+    {
+     "start": 0,
+     "end": 23,
+     "bold": true,
+     "font_size": 18
+    },
+    {
+     "start": 140,
+     "end": 152,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 213,
+     "end": 219,
+     "bold": true,
+     "font_size": 14
+    },
+    {
+     "start": 220,
+     "end": 235,
+     "bold": true
+    },
+    {
+     "start": 237,
+     "end": 249,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 457,
+     "end": 462,
+     "bold": true,
+     "font_size": 14
+    },
+    {
+     "start": 463,
+     "end": 478,
+     "bold": true
+    },
+    {
+     "start": 822,
+     "end": 827,
+     "bold": true,
+     "font_size": 14
+    },
+    {
+     "start": 828,
+     "end": 843,
+     "bold": true
+    },
+    {
+     "start": 1116,
+     "end": 1149,
+     "bold": true,
+     "font_size": 14
+    },
+    {
+     "start": 1186,
+     "end": 1198,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1384,
+     "end": 1417,
+     "bold": true
+    }
+   ]
+  }
+ ]
+}

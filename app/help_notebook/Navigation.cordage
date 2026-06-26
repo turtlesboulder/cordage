@@ -1,0 +1,138 @@
+{
+ "version": 2,
+ "blocks": [
+  {
+   "kind": "text",
+   "text": "Navigation\nCordage gives you several ways to move around a notebook so the right one is always close at hand.\n\n\nTabs\nEvery open page is a tab at the top of the editor area. Click to focus, drag to reorder, × to close. Tabs persist within a session (restoring all of them across launches is on the wish list).\n\n\nBack and forward\n◀ / ▶ on the toolbar, or Alt+Left / Alt+Right walk the per-window history of viewed pages, just like a browser. The buttons disable themselves at the ends of the history.\n\n\nThe home page\n⌂ on the toolbar (Alt+Home) jumps to the notebook’s home page. Cordage opens the home page automatically when you relaunch with that notebook remembered. The home page is set per-notebook in Preferences.\n\n\nGo to Page\nNavigate → Go to Page… (Ctrl+G) opens a small typeahead dialog. Type any part of a page name and Enter opens the closest match (exact name preferred, then case-insensitive, then prefix, then substring).\n\n\nPage Directory\nTools → Page Directory… (Ctrl+P) opens a longer list of every page, filterable as you type. Duplicate names show their folder path. See Page Directory.\n\n\nThe folder tree\nThe pane on the left shows your notebook’s folder structure. Single click opens a page; right-click for new/rename/delete actions. The currently-active page is highlighted in the tree.\n\n\nBookmarks\nThe thin 🔖 strip on the right edge of the window opens the bookmark panel (it starts collapsed; click the strip again to tuck it away). With a page open, press ☆ Bookmark This Page to add it to the list — the same button removes it again. Click a bookmark to jump to that page; right-click one for Open / Remove Bookmark. Bookmarks belong to the notebook (they are stored in its cordage.json), so each notebook keeps its own list, and they follow page renames automatically.\n\n",
+   "links": [
+    {
+     "start": 706,
+     "end": 717,
+     "target": "Preferences",
+     "manual": true
+    },
+    {
+     "start": 1088,
+     "end": 1102,
+     "target": "Page Directory",
+     "manual": true
+    }
+   ],
+   "formats": [
+    {
+     "start": 0,
+     "end": 11,
+     "bold": true,
+     "font_size": 18.0
+    },
+    {
+     "start": 111,
+     "end": 117,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 310,
+     "end": 328,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 328,
+     "end": 329,
+     "bold": true
+    },
+    {
+     "start": 332,
+     "end": 333,
+     "bold": true
+    },
+    {
+     "start": 353,
+     "end": 361,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 364,
+     "end": 373,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 500,
+     "end": 515,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 533,
+     "end": 541,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 720,
+     "end": 732,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 732,
+     "end": 740,
+     "bold": true
+    },
+    {
+     "start": 743,
+     "end": 754,
+     "bold": true
+    },
+    {
+     "start": 756,
+     "end": 762,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 936,
+     "end": 952,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 952,
+     "end": 957,
+     "bold": true
+    },
+    {
+     "start": 960,
+     "end": 975,
+     "bold": true
+    },
+    {
+     "start": 977,
+     "end": 983,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1105,
+     "end": 1122,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 1309,
+     "end": 1318,
+     "bold": true,
+     "font_size": 14
+    },
+    {
+     "start": 1479,
+     "end": 1499,
+     "bold": true
+    }
+   ]
+  }
+ ]
+}

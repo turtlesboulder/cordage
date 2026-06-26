@@ -1,0 +1,30 @@
+# Virtual environment
+env/
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# PyInstaller build output
+build/
+dist/
+*.spec
+# keep our checked-in build spec
+!cordage.spec
+
+# OS
+Thumbs.db
+.DS_Store
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+
+CLAUDE.md
+.claude/

@@ -1,0 +1,106 @@
+{
+ "version": 2,
+ "blocks": [
+  {
+   "kind": "text",
+   "text": "Manual Links\nA manual link is one you create explicitly. It can point anywhere and display any text — Cordage will not auto-update its text on rename, but it will follow target rename through the link metadata.\n\n\nCreating one\nSelect the text you want to be the link, then choose Insert → Link… (Ctrl+K) or right-click and pick Add Link…. Cordage shows every page in the notebook, alphabetical, with the folder path appended whenever a name would otherwise be ambiguous (e.g. Recipes/Cake vs Cake).\n\n\nEditing one\nRight-click a link for the full set of actions:\n\n• Open Link — jump to the target.\n\n• Change Target… — re-aim the link at a different page.\n\n• Edit Display Text… — change what the link reads without losing the target.\n\n• Remove Link — turn it back into plain text. For an auto-link this also tells the auto-linker to leave the span alone in the future. Using the clear option on the ribbon also removes manual links.\n\n\nStyling a link\nLinks default to blue and underlined. To make one a different color, select it and pick a text color from the ribbon. To turn off the underline on a single link, select it and toggle U. Cordage remembers ‘the user picked this color/underline’ on a per-fragment basis, so the auto-linker won’t overwrite your choice the next time it runs. You can also change the color that links are styled by default in the Preferences.\n\n\n\nExternal links\nUse Insert → Link… and choose Web address to link selected text to a website (or an email with mailto:). External links open in your browser, and unlike page links they are never changed by auto-linking or by renaming pages.",
+   "links": [
+    {
+     "start": 1354,
+     "end": 1365,
+     "target": "Preferences",
+     "manual": false
+    }
+   ],
+   "formats": [
+    {
+     "start": 0,
+     "end": 12,
+     "bold": true,
+     "font_size": 18.0
+    },
+    {
+     "start": 213,
+     "end": 225,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 279,
+     "end": 285,
+     "bold": true
+    },
+    {
+     "start": 288,
+     "end": 293,
+     "bold": true
+    },
+    {
+     "start": 295,
+     "end": 301,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 327,
+     "end": 336,
+     "bold": true
+    },
+    {
+     "start": 475,
+     "end": 487,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 491,
+     "end": 495,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 500,
+     "end": 511,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 563,
+     "end": 572,
+     "bold": true
+    },
+    {
+     "start": 598,
+     "end": 612,
+     "bold": true
+    },
+    {
+     "start": 655,
+     "end": 673,
+     "bold": true
+    },
+    {
+     "start": 733,
+     "end": 744,
+     "bold": true
+    },
+    {
+     "start": 931,
+     "end": 945,
+     "bold": true,
+     "font_size": 14.0
+    },
+    {
+     "start": 1129,
+     "end": 1130,
+     "bold": true,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1370,
+     "end": 1384,
+     "bold": true,
+     "font_size": 14
+    }
+   ]
+  }
+ ]
+}

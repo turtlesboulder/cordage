@@ -1,0 +1,6 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+qt_api = "pyside6"
+markers = [
+    "gui: test needs a QApplication (run headless via the offscreen platform)",
+]

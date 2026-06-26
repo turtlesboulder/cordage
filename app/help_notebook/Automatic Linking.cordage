@@ -1,0 +1,107 @@
+{
+ "version": 1,
+ "text": "Automatic Linking\nType the exact name of another page in your notebook and Cordage turns it into a link automatically. You don’t need to insert anything or use a markup syntax — the link is a real property of the text, the same kind of thing as a hyperlink in HTML.\n\n\nThe matching rules\nMatching is case-sensitive and respects word boundaries — typing Recipes inside the word Recipes_v2 does not link.\n\nWhen more than one page in the notebook shares a name, Cordage prefers the nearest one to your current page:\n\n1. A page with that name in the same folder (a ‘sibling’) wins.\n\n2. Otherwise, a breadth-first walk from the notebook root picks the shallowest match.\n\n\nFollowing a link\nBy default a single click opens the link, opening a new tab and selecting that tab as the current working tab. You can switch to Ctrl+click or double-click in Preferences.\n\n\nRename and delete cascade\nIf you rename page Recipe to Dinner, Cordage walks the whole notebook and updates every link that pointed at it. Where the visible text was just the page name (the common case for auto-links), the text itself becomes the new name. Renaming a folder reprefixes targets that lived underneath it.\n\nDeleting a page strips link entries that pointed at it — the words stay, the link goes away.\n\n\nTelling the auto-linker to leave a span alone\nSometimes a page name appears in a sentence and you don’t want it to be a link. Right-click the link and choose Remove Link. Cordage records that you’ve ‘suppressed’ this span; the auto-linker will leave it as plain text in future passes.\n\n\nWhen automatic isn’t enough\nIf you want a link whose visible text is different from the page name, or you want to link to a specific page when several share a name, see Manual Links.\n\n",
+ "links": [
+  {
+   "start": 842,
+   "end": 853,
+   "target": "Preferences",
+   "manual": true
+  },
+  {
+   "start": 1729,
+   "end": 1741,
+   "target": "Manual Links",
+   "manual": true
+  }
+ ],
+ "formats": [
+  {
+   "start": 0,
+   "end": 17,
+   "bold": true,
+   "font_size": 18.0
+  },
+  {
+   "start": 268,
+   "end": 286,
+   "bold": true,
+   "font_size": 14.0
+  },
+  {
+   "start": 299,
+   "end": 313,
+   "bold": true
+  },
+  {
+   "start": 352,
+   "end": 359,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 376,
+   "end": 386,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 478,
+   "end": 485,
+   "bold": true
+  },
+  {
+   "start": 545,
+   "end": 556,
+   "bold": true
+  },
+  {
+   "start": 666,
+   "end": 682,
+   "bold": true,
+   "font_size": 14.0
+  },
+  {
+   "start": 812,
+   "end": 822,
+   "bold": true
+  },
+  {
+   "start": 826,
+   "end": 838,
+   "bold": true
+  },
+  {
+   "start": 857,
+   "end": 882,
+   "bold": true,
+   "font_size": 14.0
+  },
+  {
+   "start": 902,
+   "end": 908,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 912,
+   "end": 918,
+   "background": "#eef1f4"
+  },
+  {
+   "start": 1273,
+   "end": 1318,
+   "bold": true,
+   "font_size": 14.0
+  },
+  {
+   "start": 1431,
+   "end": 1442,
+   "bold": true
+  },
+  {
+   "start": 1560,
+   "end": 1587,
+   "bold": true,
+   "font_size": 14.0
+  }
+ ],
+ "expressions": []
+}

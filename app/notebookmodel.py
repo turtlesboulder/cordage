@@ -1,10 +1,10 @@
 """Notebook model: a directory that holds Cordage pages.
 
-A Notebook is mostly just a folder on disk; its pages are the ``.cordage`` files
-inside it, possibly nested in subfolders (the notebook's folder structure).
-The notebook has a notebook-wide settings and attachments folder, being CONFIG_FILE
-and ATTACHMENTS_DIR, respectively.
-Pure domain/persistence logic with no Qt dependency.
+A Notebook is mostly just a folder on disk; its pages are the ``.cordage``
+files inside it, possibly nested in subfolders (the notebook's folder
+structure). Per-notebook settings live in ``CONFIG_FILE`` at the root, and
+copies of inserted media in ``ATTACHMENTS_DIR``. Pure domain/persistence
+logic with no Qt dependency.
 
 A page's identity for linking is its path relative to the notebook root,
 posix style, without the .cordage suffix (e.g. ``Cooking/Recipe``). Renaming
@@ -28,6 +28,16 @@ ATTACHMENTS_DIR = "_attachments"
 
 # Cross-page variable reference token inside a formula: ``name@page-rel-id``.
 _AT_REF = re.compile(r"@([\w./-]+)")
+
+# Link-target prefixes that denote an external URL rather than a page id (kept
+# in sync with gui.tabs._URL_SCHEMES). Such links are never treated as "dead".
+_EXTERNAL_SCHEMES = ("http://", "https://", "ftp://", "ftps://",
+                     "mailto:", "file://")
+
+
+def _is_external_link(target: str) -> bool:
+    """True when a link target is an external URL, not an internal page id."""
+    return bool(target) and target.startswith(_EXTERNAL_SCHEMES)
 
 
 def _rewrite_at_refs(formula: str, remap) -> str:
@@ -426,6 +436,54 @@ class Notebook:
                             tb.text[link.start:link.end]))
         return out
 
+    def link_graph(self) -> tuple[list[str], set[tuple[str, str]]]:
+        """The notebook's page-link graph: ``(nodes, edges)`` where nodes is
+        every page's rel id (so unlinked pages still appear) and edges is the
+        deduplicated set of ``(source_rel, target_rel)`` pairs over every
+        internal link whose target page exists. Suppressed spans, external
+        URLs, dead links, and self-links are skipped."""
+        nodes = [self.rel_id(p.path) for p in self.pages()]
+        node_set = set(nodes)
+        edges: set[tuple[str, str]] = set()
+        for rel in nodes:
+            doc = self.page_for_id(rel).read_document()
+            for tb in doc.text_blocks():
+                for link in tb.links:
+                    target = link.target
+                    if (link.suppressed or _is_external_link(target)
+                            or target == rel or target not in node_set):
+                        continue
+                    edges.add((rel, target))
+        return nodes, edges
+
+    def remove_dead_links(self) -> int:
+        """Strip links whose internal target no longer resolves to an existing
+        page, across every page (prose and table/calendar cells). The anchor
+        text is left in place; only the link metadata is dropped. Suppressed
+        spans (explicit un-links) and external URLs are kept. Returns the
+        number of links removed."""
+        removed = 0
+        for page in self.pages():
+            doc = page.read_document()
+            changed = False
+            for tb in doc.text_blocks():
+                if not tb.links:
+                    continue
+                kept = [link for link in tb.links if not self._is_dead_link(link)]
+                if len(kept) != len(tb.links):
+                    removed += len(tb.links) - len(kept)
+                    tb.links = kept
+                    changed = True
+            if changed:
+                page.write_document(doc)
+        return removed
+
+    def _is_dead_link(self, link: Link) -> bool:
+        """A non-suppressed, internal link whose target page no longer exists."""
+        if link.suppressed or _is_external_link(link.target):
+            return False
+        return not self.page_for_id(link.target).exists()
+
     # ---- search ------------------------------------------------------
 
     @staticmethod
@@ -533,6 +591,7 @@ class Notebook:
         remap_points(block.musics)
         remap_points(block.checkboxes)
         remap_points(block.charts)
+        remap_points(block.randoms)
 
     @staticmethod
     def _replace_in_block(block, pattern: re.Pattern, replacement: str) -> int:

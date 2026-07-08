@@ -54,6 +54,44 @@ def test_calendar_publishes_no_variables_but_table_does(editor):
     assert not any("Calendar" in k for k in env)
 
 
+def test_today_cell_has_thicker_border(editor):
+    """Today's day cell gets a visually distinct (thicker) border; every other
+    day cell doesn't, and the border follows month navigation."""
+    import datetime
+    from PySide6.QtGui import QTextTableCellFormat
+    from page.calendar import iso_date, month_weeks
+
+    editor.insert_calendar()
+    table = _find_calendar(editor)
+    today = datetime.date.today()
+    weeks = month_weeks(today.year, today.month, 6)
+
+    def bordered_dates():
+        found = set()
+        for w, week in enumerate(weeks):
+            for c, day in enumerate(week):
+                if day == 0:
+                    continue
+                cell = table.cellAt(w + 2, c)
+                cf = QTextTableCellFormat(cell.format())
+                if cf.topBorder() > 0:
+                    found.add(iso_date(today.year, today.month, day))
+        return found
+
+    assert bordered_dates() == {today.isoformat()}
+
+    # Navigating away clears the stale border; navigating back restores it.
+    editor._navigate_calendar(table, +1)
+    any_border = any(
+        QTextTableCellFormat(table.cellAt(r, c).format()).topBorder() > 0
+        for r in range(2, table.rows()) for c in range(table.columns())
+    )
+    assert any_border is False
+
+    editor._navigate_calendar(table, -1)
+    assert bordered_dates() == {today.isoformat()}
+
+
 def test_calendar_region_classification(editor):
     cal = CalendarBlock(year=2026, month=6, entries={
         "2026-06-15": CellContent(blocks=[TextBlock(text="meeting")])})

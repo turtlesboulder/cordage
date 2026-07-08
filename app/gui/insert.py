@@ -1,9 +1,16 @@
-"""Insert menu dialogs (variable picker)."""
+"""Small modal dialogs, mostly for the Insert menu.
+
+Each dialog is a plain QDialog that gathers its inputs and exposes the
+result via attributes or a ``result_*()`` accessor after ``exec()``; none
+of them touch the notebook or the editor themselves — the caller (usually
+MainWindow) applies the result."""
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -16,14 +23,17 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QListWidget,
+    QListWidgetItem,
     QPlainTextEdit,
     QPushButton,
     QSpinBox,
+    QVBoxLayout,
     QWidget,
 )
 
 from page.arithmetic import evaluate, find_definitions
 from page.chart import ChartSpec
+from page.random import RandomSpec
 
 if TYPE_CHECKING:
     from notebookmodel import Notebook
@@ -84,6 +94,8 @@ class ImageSizeDialog(QDialog):
         self.width = width
         self.height = height
         self._ratio = (natural_w / natural_h) if natural_h else 1.0
+        # Guards the width<->height sync: setting one spinbox fires its
+        # valueChanged, which would otherwise re-enter and set the other.
         self._syncing = False
 
         layout = QFormLayout(self)
@@ -213,7 +225,9 @@ class InsertVariableDialog(QDialog):
             self.formula = expr.replace(name, token)
         else:
             self.formula = token
-        # Sanity-check that it evaluates.
+        # Refuse a formula that doesn't evaluate against the current page's
+        # definitions (plus cross-page refs) — a broken reference would just
+        # render as "?" in the editor.
         env_source = (self._notebook.page_for_id(self._current_rel)
                       if self._current_rel else None)
         try:
@@ -329,6 +343,9 @@ class ChartDialog(QDialog):
         self._update_visibility()
 
     def _update_visibility(self) -> None:
+        # The form holds both source's rows; the Data-from combo decides
+        # which set (expressions vs. CSV picker) is visible. Connect-lines
+        # only applies to the point graph, not bars.
         is_graph = self._kind.currentData() == "graph"
         is_csv = self._source.currentData() == "csv"
         self._connect.setVisible(is_graph)
@@ -388,6 +405,145 @@ class ChartDialog(QDialog):
             spec.x_expr = self._x_expr.text().strip()
             spec.y_exprs = [ln.strip() for ln in
                             self._y_exprs.toPlainText().splitlines() if ln.strip()]
+        self.spec = spec
+        self.accept()
+
+
+class RandomDialog(QDialog):
+    """Configure a random tool (number / die / spinner / cards / weighted
+    table). On accept, ``spec`` holds a RandomSpec. Numeric fields (min, max,
+    sides, weights) are arithmetic *expressions*, so they can reference page
+    variables (``dragons * 2``)."""
+
+    def __init__(self, spec: RandomSpec | None = None, parent=None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Random Tool")
+        self.resize(400, 380)
+        self.spec: RandomSpec | None = None
+        spec = spec or RandomSpec()
+
+        layout = QFormLayout(self)
+
+        self._kind = QComboBox(self)
+        self._kind.addItem("Number (min–max)", "number")
+        self._kind.addItem("Die", "die")
+        self._kind.addItem("Spinner", "spinner")
+        self._kind.addItem("Cards (deck)", "cards")
+        self._kind.addItem("Weighted table", "table")
+        self._kind.setCurrentIndex(max(0, self._kind.findData(spec.kind)))
+        self._kind.currentIndexChanged.connect(self._update_visibility)
+        layout.addRow("Tool:", self._kind)
+
+        self._name = QLineEdit(spec.name, self)
+        self._name.setPlaceholderText(
+            "(optional) publishes the result as a variable")
+        layout.addRow("Name:", self._name)
+
+        # --- number ---
+        self._min = QLineEdit(spec.min_expr, self)
+        self._min_label = QLabel("Minimum:", self)
+        layout.addRow(self._min_label, self._min)
+        self._max = QLineEdit(spec.max_expr, self)
+        self._max_label = QLabel("Maximum:", self)
+        layout.addRow(self._max_label, self._max)
+        self._whole = QCheckBox("Whole numbers only", self)
+        self._whole.setChecked(spec.whole)
+        layout.addRow("", self._whole)
+
+        # --- die ---
+        self._sides = QLineEdit(spec.sides_expr, self)
+        self._sides.setPlaceholderText("e.g. 6, 20, or a variable")
+        self._sides_label = QLabel("Sides:", self)
+        layout.addRow(self._sides_label, self._sides)
+
+        # --- spinner ---
+        self._sections = QPlainTextEdit(self)
+        self._sections.setPlaceholderText("one option per line")
+        self._sections.setPlainText("\n".join(spec.sections))
+        self._sections.setFixedHeight(110)
+        self._sections_label = QLabel("Options:", self)
+        layout.addRow(self._sections_label, self._sections)
+
+        # --- cards ---
+        self._cards = QPlainTextEdit(self)
+        self._cards.setPlaceholderText("one card per line")
+        self._cards.setPlainText("\n".join(spec.cards))
+        self._cards.setFixedHeight(110)
+        self._cards_label = QLabel("Cards:", self)
+        layout.addRow(self._cards_label, self._cards)
+
+        # --- weighted table ---
+        self._rows = QPlainTextEdit(self)
+        self._rows.setPlaceholderText(
+            "one row per line as 'weight | text'\n"
+            "e.g.  3 | Apple   (weight may be an expression;\n"
+            "@Name in the text rolls another tool)")
+        self._rows.setPlainText(
+            "\n".join(f"{w} | {t}" for w, t in spec.rows))
+        self._rows.setFixedHeight(110)
+        self._rows_label = QLabel("Rows:", self)
+        layout.addRow(self._rows_label, self._rows)
+
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok
+            | QDialogButtonBox.StandardButton.Cancel, self)
+        buttons.accepted.connect(self._accept)
+        buttons.rejected.connect(self.reject)
+        layout.addRow(buttons)
+
+        self._update_visibility()
+
+    def _update_visibility(self) -> None:
+        kind = self._kind.currentData()
+        for w in (self._min, self._min_label, self._max, self._max_label,
+                  self._whole):
+            w.setVisible(kind == "number")
+        for w in (self._sides, self._sides_label):
+            w.setVisible(kind == "die")
+        for w in (self._sections, self._sections_label):
+            w.setVisible(kind == "spinner")
+        for w in (self._cards, self._cards_label):
+            w.setVisible(kind == "cards")
+        for w in (self._rows, self._rows_label):
+            w.setVisible(kind == "table")
+
+    @staticmethod
+    def _parse_rows(text: str) -> list[list[str]]:
+        """``weight | text`` lines → ``[weight_expr, text]`` pairs. A line
+        without ``|`` is an option with weight 1."""
+        rows: list[list[str]] = []
+        for line in text.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            if "|" in line:
+                weight, _, body = line.partition("|")
+                rows.append([weight.strip() or "1", body.strip()])
+            else:
+                rows.append(["1", line])
+        return rows
+
+    def _accept(self) -> None:
+        kind = self._kind.currentData()
+        # The name becomes a variable, so keep it identifier-friendly.
+        name = self._name.text().strip().replace(" ", "_")
+        spec = RandomSpec(kind=kind, name=name)
+        if kind == "number":
+            spec.min_expr = self._min.text().strip() or "1"
+            spec.max_expr = self._max.text().strip() or "100"
+            spec.whole = self._whole.isChecked()
+        elif kind == "die":
+            spec.sides_expr = self._sides.text().strip() or "6"
+        elif kind == "spinner":
+            spec.sections = [ln.strip() for ln in
+                             self._sections.toPlainText().splitlines()
+                             if ln.strip()]
+        elif kind == "cards":
+            spec.cards = [ln.strip() for ln in
+                          self._cards.toPlainText().splitlines()
+                          if ln.strip()]
+        elif kind == "table":
+            spec.rows = self._parse_rows(self._rows.toPlainText())
         self.spec = spec
         self.accept()
 
@@ -544,3 +700,95 @@ class ExportSiteDialog(QDialog):
     def result(self) -> tuple[str, str, bool]:
         return (self._dir.text().strip(), self._theme.currentData(),
                 self._preview.isChecked())
+
+
+class RecentNotebooksDialog(QDialog):
+    """Open-notebook chooser: a list of recently-opened notebooks plus an
+    "Open Other…" button that falls back to a plain folder picker. On accept,
+    ``selected_path`` is the chosen folder (from the list or the browse
+    dialog); ``kept_recents()`` returns the recent list after any
+    "Remove from List" edits so the caller can persist them."""
+
+    def __init__(self, recents, parent=None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Open Notebook")
+        self.selected_path: str | None = None
+        self._recents = [str(p) for p in recents]
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel("Recent notebooks:"))
+        self._list = QListWidget(self)
+        self._list.setMinimumSize(440, 240)
+        self._list.itemDoubleClicked.connect(lambda *_: self._open_selected())
+        self._list.itemSelectionChanged.connect(self._update_buttons)
+        layout.addWidget(self._list)
+        self._populate()
+
+        row = QHBoxLayout()
+        self._remove_btn = QPushButton("Remove from List", self)
+        self._remove_btn.clicked.connect(self._remove_selected)
+        row.addWidget(self._remove_btn)
+        row.addStretch(1)
+        other_btn = QPushButton("Open Other…", self)
+        other_btn.clicked.connect(self._browse)
+        row.addWidget(other_btn)
+        layout.addLayout(row)
+
+        box = QDialogButtonBox(QDialogButtonBox.StandardButton.Open
+                               | QDialogButtonBox.StandardButton.Cancel, self)
+        self._open_btn = box.button(QDialogButtonBox.StandardButton.Open)
+        box.accepted.connect(self._open_selected)
+        box.rejected.connect(self.reject)
+        layout.addWidget(box)
+        self._update_buttons()
+
+    def _populate(self) -> None:
+        self._list.clear()
+        for path in self._recents:
+            p = Path(path)
+            missing = not p.is_dir()
+            label = p.name or path
+            text = f"{label}    —    {path}"
+            if missing:
+                text += "   (missing)"
+            item = QListWidgetItem(text)
+            item.setData(Qt.ItemDataRole.UserRole, path)
+            if missing:
+                item.setToolTip("This folder no longer exists.")
+            self._list.addItem(item)
+
+    def _current_path(self) -> str | None:
+        item = self._list.currentItem()
+        return item.data(Qt.ItemDataRole.UserRole) if item is not None else None
+
+    @staticmethod
+    def _openable(path) -> bool:
+        return path is not None and Path(path).is_dir()
+
+    def _update_buttons(self) -> None:
+        path = self._current_path()
+        self._open_btn.setEnabled(self._openable(path))
+        self._remove_btn.setEnabled(path is not None)
+
+    def _open_selected(self) -> None:
+        path = self._current_path()
+        if self._openable(path):
+            self.selected_path = path
+            self.accept()
+
+    def _remove_selected(self) -> None:
+        path = self._current_path()
+        if path is None:
+            return
+        self._recents = [p for p in self._recents if p != path]
+        self._list.takeItem(self._list.currentRow())
+        self._update_buttons()
+
+    def _browse(self) -> None:
+        path = QFileDialog.getExistingDirectory(self, "Open notebook folder")
+        if path:
+            self.selected_path = path
+            self.accept()
+
+    def kept_recents(self) -> list[str]:
+        return list(self._recents)

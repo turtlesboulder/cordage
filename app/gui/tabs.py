@@ -9,6 +9,7 @@ auto-removed.
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 from pathlib import Path
@@ -19,8 +20,8 @@ from PySide6.QtCore import (
 from PySide6.QtGui import (
     QColor, QDesktopServices, QFont, QIcon, QImage, QKeySequence, QPainter,
     QPalette, QPen, QPixmap, QPolygonF, QTextBlockFormat, QTextCharFormat,
-    QTextCursor, QTextDocument, QTextFormat, QTextImageFormat, QTextLength,
-    QTextTable, QTextTableFormat,
+    QTextCursor, QTextDocument, QTextFormat, QTextFrameFormat, QTextImageFormat,
+    QTextLength, QTextTable, QTextTableCellFormat, QTextTableFormat,
 )
 from PySide6.QtWidgets import (
     QHBoxLayout, QInputDialog, QLabel, QMessageBox, QSlider, QStyle,
@@ -37,8 +38,14 @@ from notebookmodel import Notebook
 from page import (
     CHART_CHAR, CHECKBOX_CHECKED, CHECKBOX_UNCHECKED, CalendarBlock,
     CellContent, ChartSpan, ChartSpec, CheckboxSpan, Expression, FormatSpan,
-    ImageSpan, Link, Page, PageDocument, MusicSpan, TableBlock, TextBlock,
-    VideoSpan, cell_address, spec_from_dict, spec_to_dict,
+    ImageSpan, Link, Page, PageDocument, MusicSpan, RandomSpan, RandomSpec,
+    TableBlock, TextBlock, VideoSpan, cell_address,
+    random_spec_from_dict, random_spec_to_dict, spec_from_dict, spec_to_dict,
+)
+from page.random import (
+    activate as random_activate,
+    numeric_result as random_numeric_result,
+    shuffle as random_shuffle,
 )
 from page.calendar import (
     iso_date, month_name, month_weeks, shift_month, weekday_headers,
@@ -124,6 +131,43 @@ PROP_CALENDAR_NAV = QTextFormat.Property.UserProperty + 23
 # size-specific key, so PROP_IMAGE_SRC keeps the real notebook-relative src for
 # extraction/resize (the format's name() is then the scaled key, not the src).
 PROP_IMAGE_SRC = QTextFormat.Property.UserProperty + 24
+# Inline random tool (die/spinner/cards/...): a poster QTextImageFormat tagged
+# with these; the spec (config + last result) round-trips as JSON.
+PROP_RANDOM_KIND = QTextFormat.Property.UserProperty + 25
+PROP_RANDOM_SPEC = QTextFormat.Property.UserProperty + 26
+
+# File extensions recognized when a media file is dragged (or pasted) onto the
+# editor. Kept in sync with the Insert menu's file-dialog filters.
+IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp"}
+VIDEO_EXTS = {".mp4", ".webm", ".mov", ".avi", ".mkv", ".m4v"}
+MUSIC_EXTS = {".mp3", ".wav", ".ogg", ".flac", ".m4a", ".aac"}
+
+
+def _media_kind(path: str) -> str | None:
+    """Classify a path as ``"image"``/``"video"``/``"music"`` by its extension,
+    or ``None`` if it isn't a recognized media file."""
+    ext = Path(path).suffix.lower()
+    if ext in IMAGE_EXTS:
+        return "image"
+    if ext in VIDEO_EXTS:
+        return "video"
+    if ext in MUSIC_EXTS:
+        return "music"
+    return None
+
+
+def _media_urls(source) -> list:
+    """Local media file paths carried by a drag/clipboard mime ``source``, in
+    order. Empty when it has no URLs or none point at a recognized media file."""
+    if not source.hasUrls():
+        return []
+    paths = []
+    for url in source.urls():
+        if url.isLocalFile():
+            path = url.toLocalFile()
+            if _media_kind(path) is not None:
+                paths.append(path)
+    return paths
 
 
 def _video_poster(rel: str, w: int, h: int, dpr: float = 1.0) -> QImage:
@@ -568,6 +612,10 @@ class PageEditor(QTextEdit):
         # Monotonic id so each chart render gets a fresh image-resource key
         # (Qt caches resources by name; reusing a name would show a stale plot).
         self._chart_seq = 0
+        self._random_seq = 0   # same, for random-tool posters
+        self._rand_anim = None  # in-flight roll animation state (dict)
+        # Tests flip this off so activation commits synchronously.
+        self.random_animations_enabled = True
         self.verticalScrollBar().valueChanged.connect(self._reposition_media)
         self.horizontalScrollBar().valueChanged.connect(self._reposition_media)
 
@@ -588,11 +636,11 @@ class PageEditor(QTextEdit):
         self._autopass_timer.timeout.connect(self._run_autopass)
         self.textChanged.connect(self._on_text_changed)
 
-        # Snapshot-based undo. We disable Qt's built-in undo stack and
-        # maintain our own list of PageDocument snapshots, taken ~500ms
-        # after the user stops editing. Restoring a snapshot replays the
-        # full document state, so the system never gets confused by
-        # autolink/cascade format edits the way Qt's per-edit stack did.
+        # Snapshot-based undo. Qt's built-in per-edit undo stack is disabled
+        # in favor of a list of PageDocument snapshots, taken ~500ms after
+        # the user stops editing. Restoring a snapshot replays the full
+        # document state, which keeps undo coherent despite the autolink/
+        # cascade passes injecting their own format edits between keystrokes.
         self.setUndoRedoEnabled(False)
         self._undo_stack: list[PageDocument] = []
         self._undo_pos: int = -1
@@ -633,10 +681,14 @@ class PageEditor(QTextEdit):
         # new color (anything where the user explicitly set a color is
         # preserved by _apply_link_over via PROP_USER_FG/UL).
         self._suspend_during(self._refresh_link_styles)
+        # Re-run the autolink pass so toggling "auto link page names" takes
+        # effect immediately (off strips derived links, on re-derives them).
+        self._autolink()
         # Recolor existing references for the (possibly new) theme.
         self._suspend_during(self._refresh_expression_styles)
-        # Re-render chart posters for the (possibly new) theme.
+        # Re-render chart / random-tool posters for the (possibly new) theme.
         self._retheme_charts()
+        self._retheme_randoms()
         # Sigil / cross-page settings may change values; recompute references.
         self._cascade_expressions()
 
@@ -652,10 +704,10 @@ class PageEditor(QTextEdit):
         font = self.document().defaultFont()
         if size > 0:
             font.setPointSize(size)
-        # Full hinting snaps glyph stems to the pixel grid, so thin vertical
-        # strokes (l, I) render as crisp columns instead of fuzzy, color-fringed
-        # subpixel smears. (Try NoSubpixelAntialias in the style strategy if the
-        # red/blue fringing is still distracting.)
+        # Hinting preference controls if glyphs snap to the pixel grid.
+        # More hinting results in sharper text, but can distort shapes.
+        # (Try NoSubpixelAntialias in the style strategy if red/blue color
+        # fringing on thin strokes is distracting.)
         font.setHintingPreference(QFont.HintingPreference.PreferFullHinting)
         self.document().setDefaultFont(font)
         # Setting the widget font too makes editor.font().pointSize() reflect
@@ -712,7 +764,7 @@ class PageEditor(QTextEdit):
         Shared by ``set_document`` and snapshot restoration. Rebuilds the full
         block structure (prose runs and tables) so undo/restore preserve
         embedded structures."""
-        # Stop any pending timers so we don't snapshot the load itself.
+        # A pending timer would snapshot/autopass the load itself; stop both.
         self._autopass_timer.stop()
         self._snapshot_timer.stop()
         self._hide_all_media()  # overlaid players belong to the old content
@@ -794,6 +846,9 @@ class PageEditor(QTextEdit):
         for chart in block.charts:
             self._span_cursor(base + chart.start, base + chart.start + 1) \
                 .setCharFormat(self._chart_format(chart.spec))
+        for rnd in block.randoms:
+            self._span_cursor(base + rnd.start, base + rnd.start + 1) \
+                .setCharFormat(self._random_format(rnd.spec))
 
     @staticmethod
     def _checkbox_format(checked: bool,
@@ -1039,6 +1094,348 @@ class PageEditor(QTextEdit):
         self._take_snapshot()
         self.schedule_save()
 
+    # ---- random tools ------------------------------------------------
+
+    def _random_format(self, spec: RandomSpec,
+                       display_spec: RandomSpec | None = None,
+                       anim: dict | None = None) -> QTextImageFormat:
+        """Render a poster image under a fresh resource key and return a
+        QTextImageFormat tagged with ``spec``. An animation frame passes
+        ``display_spec``/``anim`` to draw an intermediate state while the
+        tagged spec stays the committed outcome (so a save mid-animation
+        persists the real result)."""
+        from gui.random_render import render_random
+        from gui import theme as _theme
+        from page.random import default_size
+        colors = dict(_theme.chart_colors(self._settings.theme))
+        colors["accent"] = _theme.editor_colors(self._settings.theme).link
+        image = render_random(display_spec or spec, colors,
+                              dpr=max(1.0, float(self.devicePixelRatioF())),
+                              anim=anim)
+        self._random_seq += 1
+        key = f"randposter/{id(self)}/{self._random_seq}"
+        self.document().addResource(QTextDocument.ResourceType.ImageResource,
+                                    QUrl(key), image)
+        w, h = default_size(spec)
+        fmt = QTextImageFormat()
+        fmt.setName(key)
+        fmt.setWidth(w)
+        fmt.setHeight(h)
+        fmt.setProperty(PROP_RANDOM_KIND, True)
+        fmt.setProperty(PROP_RANDOM_SPEC,
+                        json.dumps(random_spec_to_dict(spec)))
+        return fmt
+
+    def _iter_random_frags(self):
+        """Yield ``(start, spec)`` for every random tool in the document
+        (document().begin()/next() walks table-cell blocks too)."""
+        block = self.document().begin()
+        while block.isValid():
+            it = block.begin()
+            while not it.atEnd():
+                frag = it.fragment()
+                if (frag.isValid()
+                        and frag.charFormat().boolProperty(PROP_RANDOM_KIND)):
+                    raw = frag.charFormat().stringProperty(PROP_RANDOM_SPEC)
+                    try:
+                        spec = random_spec_from_dict(json.loads(raw))
+                    except (ValueError, TypeError):
+                        spec = None
+                    if spec is not None:
+                        yield frag.position(), spec
+                it += 1
+            block = block.next()
+
+    def _random_var_env(self, base_env: dict) -> dict:
+        """Variables published by named random tools (``<sigil><name>`` —
+        folded into _build_env so a roll cascades into the page's
+        expressions). A text outcome that is itself an arithmetic expression
+        (a spinner landing on ``num + 5``) publishes its evaluated value."""
+        sigil = self._settings.variable_sigil
+        eval_num = self._random_eval_num(base_env)
+        env: dict[str, float] = {}
+        for _pos, spec in self._iter_random_frags():
+            if spec.name:
+                value = random_numeric_result(spec, eval_num)
+                if value is not None:
+                    env[f"{sigil}{spec.name}"] = value
+        return env
+
+    def _random_at(self, position: int):
+        """(start, spec) of a random tool at/just-before ``position``."""
+        block = self.document().findBlock(position)
+        if not block.isValid():
+            return None
+        it = block.begin()
+        while not it.atEnd():
+            frag = it.fragment()
+            if (frag.isValid()
+                    and frag.charFormat().boolProperty(PROP_RANDOM_KIND)):
+                start = frag.position()
+                if start <= position <= start + frag.length():
+                    raw = frag.charFormat().stringProperty(PROP_RANDOM_SPEC)
+                    try:
+                        spec = random_spec_from_dict(json.loads(raw))
+                    except (ValueError, TypeError):
+                        spec = RandomSpec()
+                    return (start, spec)
+            it += 1
+        return None
+
+    def insert_random(self, spec: RandomSpec) -> None:
+        if self.notebook is None:
+            return
+        self._suspend = True
+        eb = self.textCursor()
+        eb.beginEditBlock()
+        try:
+            self.textCursor().insertImage(self._random_format(spec))
+        finally:
+            eb.endEditBlock()
+            self._suspend = False
+        self.document().setModified(True)
+        self._snapshot_timer.stop()
+        self._take_snapshot()
+        self.schedule_save()
+
+    def _set_random(self, start: int, spec: RandomSpec) -> None:
+        """Re-render and apply ``spec`` over the random-tool char at ``start``."""
+        self._suspend = True
+        eb = self.textCursor()
+        eb.beginEditBlock()
+        try:
+            self._span_cursor(start, start + 1).setCharFormat(
+                self._random_format(spec))
+        finally:
+            eb.endEditBlock()
+            self._suspend = False
+        self.document().markContentsDirty(start, 1)
+        self.viewport().update()
+        self.document().setModified(True)
+        self._snapshot_timer.stop()
+        self._take_snapshot()
+        self.schedule_save()
+
+    def _random_eval_num(self, env: dict):
+        """A numeric-expression evaluator over ``env`` for the domain's
+        activation functions (arrays are rejected — bounds are scalars)."""
+        def eval_num(expr: str):
+            value = evaluate(expr, env, resolver=self._resolve_cross_page,
+                             degrees=self._degrees)
+            return float(value) if isinstance(value, (int, float)) else None
+        return eval_num
+
+    def activate_random(self, start: int, spec: RandomSpec) -> None:
+        """Roll the tool at ``start``: evaluate its expressions against the
+        live page env, commit the outcome into the spec, re-render, and
+        cascade (a named tool's result is a page variable). Spinners and
+        cards play a short animation before the committed state lands."""
+        self._finish_random_anim()  # a re-click lands the previous roll first
+        before = copy.deepcopy(spec)  # pre-roll state, for animation frames
+        env = self._build_env()
+        specs_by_name = {s.name: s for _p, s in self._iter_random_frags()
+                         if s.name}
+        result = random_activate(spec, self._random_eval_num(env),
+                                 lookup=specs_by_name.get)
+        if result is None:
+            QMessageBox.warning(
+                self, "Random Tool",
+                "Could not produce a result — check the tool's settings "
+                "(bounds, sides, weights, or cards).")
+            return
+        stages = None
+        if self.random_animations_enabled:
+            if spec.kind == "spinner":
+                stages = [("spin", before)]
+            elif spec.kind == "cards":
+                if not before.order and before.drawn:
+                    # The click auto-reshuffled an exhausted deck: play the
+                    # shuffle first, then draw from the freshly full deck.
+                    mid = copy.deepcopy(spec)
+                    mid.order = [spec.sel] + list(spec.order)
+                    mid.drawn = []
+                    mid.result, mid.sel = "", -1
+                    stages = [("shuffle", before), ("draw", mid)]
+                else:
+                    stages = [("draw", before)]
+        if stages is not None:
+            self._start_random_anim(start, spec, stages)
+        else:
+            self._set_random(start, spec)
+            self._cascade_expressions()
+
+    # A roll animation swaps poster frames on a timer. Frames are cosmetic:
+    # the outcome is already committed and every frame's format is tagged with
+    # the final spec, so a save (or an interrupting second click) mid-spin
+    # persists the real result. The tracked QTextCursor keeps the position
+    # valid if the user edits elsewhere while it runs. An animation is a queue
+    # of ``(mode, display_spec)`` stages played back to back — e.g. drawing on
+    # an exhausted deck plays "shuffle" then "draw". Modes: "spin" (spinner),
+    # "draw" (card flying to the discard pile), "shuffle" (cards riffling
+    # back into one deck).
+    _RAND_ANIM_FRAMES = {"spin": 22, "draw": 8, "shuffle": 16}
+    _RAND_ANIM_INTERVAL = 40  # ms
+
+    def _start_random_anim(self, start: int, final_spec: RandomSpec,
+                           stages: list[tuple[str, RandomSpec]]) -> None:
+        cursor = self._span_cursor(start, start + 1)
+        timer = QTimer(self)
+        timer.setInterval(self._RAND_ANIM_INTERVAL)
+        timer.timeout.connect(self._random_anim_step)
+        self._rand_anim = {
+            "cursor": cursor,
+            "timer": timer,
+            "final": final_spec,
+            "stages": stages,
+            "stage": 0,
+            "frame": 0,
+        }
+        self._random_anim_step()  # frame 0 right away
+        timer.start()
+
+    def _random_anim_frame_format(self, st: dict, t: float):
+        """The poster format for animation progress ``t`` (0..1) of the
+        current stage."""
+        final: RandomSpec = st["final"]
+        mode, before = st["stages"][st["stage"]]
+        ease = 1 - (1 - t) ** 3  # decelerate
+        if mode == "spin":
+            n = max(1, len(final.sections))
+            span = 360.0 / n
+            sel = final.sel if 0 <= final.sel < n else 0
+            landing = 90.0 - (sel + 0.5) * span
+            # Two full extra turns, easing out into the landing offset.
+            offset = landing + 720.0 * (1 - ease)
+            return self._random_format(final, display_spec=before,
+                                       anim={"spin_offset": offset})
+        if mode == "shuffle":
+            # Piles collapse back into one deck while the cards riffle.
+            return self._random_format(final, display_spec=before,
+                                       anim={"shuffle": ease})
+        # draw: the pre-draw piles with a card in flight between them
+        return self._random_format(final, display_spec=before,
+                                   anim={"fly": ease})
+
+    def _random_anim_step(self) -> None:
+        st = self._rand_anim
+        if st is None:
+            return
+        pos = st["cursor"].selectionStart()
+        # The poster may be gone (undo, document reload) — just stop.
+        if self._random_at(pos) is None:
+            st["timer"].stop()
+            self._rand_anim = None
+            return
+        frames = self._RAND_ANIM_FRAMES[st["stages"][st["stage"]][0]]
+        if st["frame"] >= frames:
+            if st["stage"] + 1 < len(st["stages"]):
+                st["stage"] += 1
+                st["frame"] = 0
+                frames = self._RAND_ANIM_FRAMES[st["stages"][st["stage"]][0]]
+            else:
+                self._finish_random_anim()
+                return
+        t = st["frame"] / frames
+        fmt = self._random_anim_frame_format(st, t)
+        prev = self._suspend
+        self._suspend = True
+        try:
+            self._span_cursor(pos, pos + 1).setCharFormat(fmt)
+        finally:
+            self._suspend = prev
+        self.viewport().update()
+        st["frame"] += 1
+
+    def _finish_random_anim(self) -> None:
+        """Land the in-flight animation immediately (last frame, snapshot,
+        cascade). Safe to call when none is running."""
+        st = self._rand_anim
+        if st is None:
+            return
+        st["timer"].stop()
+        self._rand_anim = None
+        pos = st["cursor"].selectionStart()
+        if self._random_at(pos) is None:
+            return
+        self._set_random(pos, st["final"])
+        self._cascade_expressions()
+
+    def shuffle_random(self, start: int, spec: RandomSpec) -> None:
+        self._finish_random_anim()
+        before = copy.deepcopy(spec)
+        random_shuffle(spec)
+        if self.random_animations_enabled:
+            self._start_random_anim(start, spec, [("shuffle", before)])
+        else:
+            self._set_random(start, spec)
+            self._cascade_expressions()
+
+    def edit_random(self, start: int, spec: RandomSpec) -> None:
+        from gui.insert import RandomDialog
+        dialog = RandomDialog(spec, self)
+        if not dialog.exec() or dialog.spec is None:
+            return
+        new_spec = dialog.spec
+        new_spec.width, new_spec.height = spec.width, spec.height
+        if new_spec.kind == spec.kind:
+            if new_spec.kind == "cards":
+                if new_spec.cards == spec.cards:
+                    # Same deck: the shuffle/draw state survives an edit.
+                    new_spec.order = list(spec.order)
+                    new_spec.drawn = list(spec.drawn)
+                    new_spec.result, new_spec.sel = spec.result, spec.sel
+            else:
+                new_spec.result, new_spec.sel = spec.result, spec.sel
+        # A stale selection index (options were removed) must not render.
+        limit = {"spinner": len(new_spec.sections),
+                 "table": len(new_spec.rows),
+                 "cards": len(new_spec.cards)}.get(new_spec.kind)
+        if limit is not None and new_spec.sel >= limit:
+            new_spec.sel, new_spec.result = -1, ""
+        self._set_random(start, new_spec)
+        self._cascade_expressions()
+
+    def resize_random(self, start: int, spec: RandomSpec) -> None:
+        from gui.insert import ImageSizeDialog
+        from page.random import default_size
+        w, h = default_size(spec)
+        dialog = ImageSizeDialog(w, h, w, h, self)
+        if not dialog.exec():
+            return
+        spec.width, spec.height = dialog.width, dialog.height
+        self._set_random(start, spec)
+
+    def _delete_random(self, start: int) -> None:
+        self._suspend = True
+        eb = self.textCursor()
+        eb.beginEditBlock()
+        try:
+            self._span_cursor(start, start + 1).removeSelectedText()
+        finally:
+            eb.endEditBlock()
+            self._suspend = False
+        self.document().setModified(True)
+        self._snapshot_timer.stop()
+        self._take_snapshot()
+        self.schedule_save()
+        self._cascade_expressions()
+
+    def _retheme_randoms(self) -> None:
+        """Re-render every random-tool poster for the current theme (not
+        snapshotted, like _retheme_charts)."""
+        updates = list(self._iter_random_frags())
+        if not updates:
+            return
+        prev = self._suspend
+        self._suspend = True
+        try:
+            for start, spec in updates:
+                self._span_cursor(start, start + 1).setCharFormat(
+                    self._random_format(spec))
+        finally:
+            self._suspend = prev
+        self.viewport().update()
+
     def _register_image(self, rel: str) -> None:
         """Load a stored attachment into the document's image resources under
         its notebook-relative path so a QTextImageFormat named ``rel`` renders."""
@@ -1192,12 +1589,34 @@ class PageEditor(QTextEdit):
 
     def _fill_day_cell(self, cell, day: int, date: str, entry) -> None:
         """Write a day cell: the tagged day-number line, then ``entry``'s rich
-        blocks (if any) in following paragraphs."""
+        blocks (if any) in following paragraphs. Today's cell gets a thicker
+        accent border so it stands out at a glance."""
         cur = cell.firstCursorPosition()
         cur.insertText(str(day), self._day_number_format(date))
         if entry is not None and entry.blocks:
             cur.insertBlock(QTextBlockFormat(), QTextCharFormat())
             self._build_blocks(cur, entry.blocks)
+        # Explicitly set (or clear) the border every fill/rebuild — a cell
+        # position's date changes across month navigation, and the frame-level
+        # cell format isn't touched by clearing the cell's text.
+        self._set_today_border(cell, date == self._today_iso())
+
+    @staticmethod
+    def _today_iso() -> str:
+        import datetime
+        return datetime.date.today().isoformat()
+
+    def _set_today_border(self, cell, is_today: bool) -> None:
+        """Give today's day cell a thicker solid accent border; otherwise clear
+        any per-cell border override so it falls back to the table's default."""
+        cf = QTextTableCellFormat()
+        if is_today:
+            for edge in ("Top", "Bottom", "Left", "Right"):
+                getattr(cf, f"set{edge}Border")(1)
+                getattr(cf, f"set{edge}BorderStyle")(
+                    QTextFrameFormat.BorderStyle.BorderStyle_Solid)
+                getattr(cf, f"set{edge}BorderBrush")(self._link_color)
+        cell.setFormat(cf)
 
     def reload(self) -> None:
         self.set_document(self.page.read_document())
@@ -1256,6 +1675,7 @@ class PageEditor(QTextEdit):
         musics: list[MusicSpan] = []
         checkboxes: list[CheckboxSpan] = []
         charts: list[ChartSpan] = []
+        randoms: list[RandomSpan] = []
         for block in qblocks:
             texts.append(block.text())
             it = block.begin()
@@ -1279,6 +1699,15 @@ class PageEditor(QTextEdit):
                         except (ValueError, TypeError):
                             spec = ChartSpec()
                         charts.append(ChartSpan(start, spec))
+                        it += 1
+                        continue
+                    if fmt.boolProperty(PROP_RANDOM_KIND):
+                        raw = fmt.stringProperty(PROP_RANDOM_SPEC)
+                        try:
+                            rspec = random_spec_from_dict(json.loads(raw))
+                        except (ValueError, TypeError):
+                            rspec = RandomSpec()
+                        randoms.append(RandomSpan(start, rspec))
                         it += 1
                         continue
                     if fmt.boolProperty(PROP_VIDEO_KIND):
@@ -1327,10 +1756,12 @@ class PageEditor(QTextEdit):
             musics=musics,
             checkboxes=checkboxes,
             charts=charts,
+            randoms=randoms,
         )
         if (not tb.text and not tb.links and not tb.formats
                 and not tb.expressions and not tb.images and not tb.videos
-                and not tb.musics and not tb.checkboxes and not tb.charts):
+                and not tb.musics and not tb.checkboxes and not tb.charts
+                and not tb.randoms):
             return None
         return tb
 
@@ -1570,9 +2001,8 @@ class PageEditor(QTextEdit):
         # away.
         if not self._autopass_timer.isActive():
             self._autopass_timer.start()
-        # Debounced snapshot for our own undo stack — we take one ~500ms
-        # after the user pauses, so a burst of typing collapses into one
-        # undo step.
+        # Debounced snapshot for the undo stack — taken ~500ms after the
+        # user pauses, so a burst of typing collapses into one undo step.
         self._snapshot_timer.start()
         if self._settings.autosave_delay_ms > 0:
             self._timer.start()
@@ -1608,7 +2038,7 @@ class PageEditor(QTextEdit):
     # ---- snapshot-based undo -----------------------------------------
 
     def _take_snapshot(self) -> None:
-        """Snapshot the current document onto our undo stack. Called by the
+        """Snapshot the current document onto the undo stack. Called by the
         debounce timer or forced by undo() before navigating away."""
         if self._suspend:
             return
@@ -1705,12 +2135,18 @@ class PageEditor(QTextEdit):
         # undo stack (a cursor-state-only entry) which alternates with the
         # user's keystrokes and ruins Ctrl+Z.
         clears = self._collect_auto_link_clears()
-        index = self.notebook.name_index_from(self.page.path)
-        try:
-            self_id = self.notebook.rel_id(self.page.path)
-            index = {n: i for n, i in index.items() if i != self_id}
-        except ValueError:
-            pass
+        # Auto-linking disabled: apply nothing. The clears still run, so any
+        # previously derived auto link is stripped on this pass (manual links
+        # are untouched — clears only collect non-manual anchors).
+        if not self._settings.auto_link:
+            index = {}
+        else:
+            index = self.notebook.name_index_from(self.page.path)
+            try:
+                self_id = self.notebook.rel_id(self.page.path)
+                index = {n: i for n, i in index.items() if i != self_id}
+            except ValueError:
+                pass
         applications: list[tuple[int, int, str]] = []
         if index:
             protected = self._protected_ranges()
@@ -1859,8 +2295,8 @@ class PageEditor(QTextEdit):
                                          formula))
                 it += 1
             block = block.next()
-        # Merge contiguous fragments with the same formula so we don't
-        # rewrite the same span piecewise.
+        # Merge contiguous fragments with the same formula so one reference
+        # split across fragments isn't rewritten piecewise.
         refs.sort()
         merged: list[tuple[int, int, str]] = []
         for start, end, formula in refs:
@@ -1871,18 +2307,13 @@ class PageEditor(QTextEdit):
                 merged.append((start, end, formula))
         return merged
 
-    def _build_env(self) -> dict[str, float]:
-        """Map variable name -> value, scanning every block (including table
-        cells). When a definition's RHS is itself a reference (e.g.
-        ``hours = days * 24`` evaluated to ``hours = 24``), evaluate the
-        *reference's* formula instead of the displayed literal, so chained
-        definitions cascade in a single pass.
-
-        Block-relative: definitions are found in each block's own text; a
-        reference inside a definition's RHS is matched in document-position
-        space against the gathered refs."""
-        refs = self._gather_existing_refs()  # document positions
-        env: dict[str, float] = {}
+    def _gather_definitions(self, refs) -> list[tuple[str, str]]:
+        """``(name, formula)`` for every ``name = expr`` definition in document
+        order. When a definition's RHS is itself a computed reference (e.g.
+        ``hours = days * 24`` evaluated to ``hours = 24``), the *reference's*
+        stored formula is used instead of the displayed literal, so chained
+        definitions cascade."""
+        defs: list[tuple[str, str]] = []
         for blk_start, blk_text, _blk in self._iter_doc_blocks():
             for ds, de, name, rhs in find_definitions(
                 blk_text, self._settings.variable_sigil
@@ -1894,11 +2325,47 @@ class PageEditor(QTextEdit):
                             and self._text_at(rs, re_) == rhs):
                         formula = rf
                         break
-                value = evaluate(formula, env,
-                                 resolver=self._resolve_cross_page,
-                                 degrees=self._degrees)
-                env[name] = value if value is not None else 0
-        env.update(self._table_cell_env(env))
+                defs.append((name, formula))
+        return defs
+
+    def _apply_definitions(self, defs, env: dict) -> None:
+        """Evaluate ``defs`` in order into ``env`` (later defs see earlier
+        ones)."""
+        for name, formula in defs:
+            value = evaluate(formula, env,
+                             resolver=self._resolve_cross_page,
+                             degrees=self._degrees)
+            env[name] = value if value is not None else 0
+
+    def _build_env(self) -> dict[str, float]:
+        """Map variable name -> value, scanning every block (including table
+        cells) plus the variables published by named random tools.
+
+        Definitions, table cells and random-tool variables can reference one
+        another (a die feeds ``hp = die + 2``; a spinner option can read that
+        ``hp`` back). When named random tools are present these mutual
+        dependencies are resolved by iterating to a fixpoint; without them a
+        single forward pass already suffices, so that fast path is preserved
+        unchanged."""
+        refs = self._gather_existing_refs()  # document positions
+        defs = self._gather_definitions(refs)
+        n_random = sum(1 for _p, s in self._iter_random_frags() if s.name)
+        if n_random == 0:
+            env: dict[str, float] = {}
+            self._apply_definitions(defs, env)
+            env.update(self._table_cell_env(env))
+            return env
+        # Fixpoint: each pass re-publishes random-tool variables against the
+        # previous pass's full env, then recomputes definitions and cells on
+        # top. Bounded by the longest possible dependency chain.
+        env = {}
+        for _ in range(len(defs) + n_random + 2):
+            prev = dict(env)
+            env = self._random_var_env(prev)
+            self._apply_definitions(defs, env)
+            env.update(self._table_cell_env(env))
+            if env == prev:
+                break
         return env
 
     def _iter_tables(self):
@@ -2083,12 +2550,18 @@ class PageEditor(QTextEdit):
         rel = pos - block_start
         line = block.text()
 
-        # A definition line is declarative: the evaluate key leaves the whole
-        # line alone (name and value). Its value is still available to other
-        # expressions via _build_env, which evaluates the plain RHS text — so an
-        # array like ``xs = [1, 2, 3]`` works in ``xs * 2`` without ever
-        # evaluating the definition, and Enter on it just starts a new line.
-        if self._on_definition_line(line, rel):
+        # A definition's LHS (``name =``) is declarative: the evaluate key must
+        # not touch the name (converting it into its value). But the RHS is an
+        # ordinary expression and should collapse to its value when the cursor
+        # sits in it — e.g. the evaluate key on ``y = x + 3`` turns the RHS into
+        # a reference reading ``y = 8`` (whose stored formula still cascades via
+        # _build_env). ``=`` is a boundary for find_expression_around, so the
+        # candidate never reaches back over the name. When the cursor is on the
+        # LHS we skip, so Enter there just starts a new line. A plain literal RHS
+        # (``x = 5``) is already its own value, so nothing collapses and Enter
+        # falls through to a newline.
+        rhs_start = self._definition_rhs_start(line, rel)
+        if rhs_start is not None and rel < rhs_start:
             return False
 
         result = find_expression_around(line, rel, env,
@@ -2128,16 +2601,16 @@ class PageEditor(QTextEdit):
         self.schedule_save()
         return True
 
-    def _on_definition_line(self, line: str, rel: int) -> bool:
-        """True if ``rel`` is anywhere on a ``name = expr`` definition line.
-        Definitions are whole-line and declarative, so the evaluate key skips
-        them (it neither turns the name into ``?`` nor reformats/collapses the
-        value, which would also have swallowed the Return)."""
+    def _definition_rhs_start(self, line: str, rel: int) -> int | None:
+        """If ``rel`` is on a ``name = expr`` definition line, return the offset
+        where its RHS (the expression after ``=``) begins; otherwise None. The
+        evaluate key uses this to protect the declarative LHS (name/``=``) while
+        still letting the RHS collapse to its value."""
         line = line.replace(" ", "\n").replace(" ", "\n")
         for m in definition_pattern(self._settings.variable_sigil).finditer(line):
             if m.start() <= rel <= m.end():
-                return True
-        return False
+                return m.start(2)
+        return None
 
     @staticmethod
     def _identifier_at(line: str, rel: int) -> tuple[str, int, int]:
@@ -2398,6 +2871,12 @@ class PageEditor(QTextEdit):
                         date = iso_date(year, month, day)
                         self._fill_day_cell(cell, day, date,
                                             new_cal.entries.get(date))
+                    else:
+                        # Padding cell from an adjacent month: no _fill_day_cell
+                        # call to reset the border, so explicitly clear a stale
+                        # one this table position may have carried from a prior
+                        # month's "today" cell.
+                        self._set_today_border(cell, False)
             fmt = table.format()
             fmt.setProperty(PROP_CALENDAR_STATE,
                             json.dumps(_calendar_block_to_json(new_cal)))
@@ -2588,7 +3067,8 @@ class PageEditor(QTextEdit):
             if (cf is not None and cf.isImageFormat()
                     and not cf.boolProperty(PROP_VIDEO_KIND)
                     and not cf.boolProperty(PROP_MUSIC_KIND)
-                    and not cf.boolProperty(PROP_CHART_KIND)):
+                    and not cf.boolProperty(PROP_CHART_KIND)
+                    and not cf.boolProperty(PROP_RANDOM_KIND)):
                 start = frag.position()
                 if start <= position <= start + frag.length():
                     img = QTextImageFormat(cf)
@@ -2901,8 +3381,9 @@ class PageEditor(QTextEdit):
     def showEvent(self, event) -> None:
         super().showEvent(event)
         # Posters/charts are first built before the editor is on its real
-        # screen, so their device-pixel-ratio can be wrong (1.0) and they end up
-        # upscaled/blurry. Re-render them once we're shown with the true ratio.
+        # screen, so their device-pixel-ratio can be wrong (1.0) and they end
+        # up upscaled/blurry. Re-render them once the editor is shown and the
+        # true ratio is known.
         self._rerender_dpr_media()
 
     def _rerender_dpr_media(self) -> None:
@@ -2941,6 +3422,7 @@ class PageEditor(QTextEdit):
         finally:
             self._suspend = prev
         self._retheme_charts()  # charts too, in case they were built at dpr 1
+        self._retheme_randoms()
 
     def _modify_table(self, fn) -> None:
         """Run a structural table edit ``fn`` with the usual bookkeeping:
@@ -3134,9 +3616,9 @@ class PageEditor(QTextEdit):
         self._modify_table(fn)
 
     def keyPressEvent(self, event) -> None:
-        # Intercept undo/redo here so the keyboard shortcut goes through our
-        # Python overrides (QTextEdit's C++ key handler would otherwise call
-        # the document's undo directly and bypass them).
+        # Intercept undo/redo so the keyboard shortcut goes through the
+        # snapshot-based overrides (QTextEdit's C++ key handler would
+        # otherwise call the document's undo directly and bypass them).
         if event.matches(QKeySequence.StandardKey.Undo):
             self.undo()
             return
@@ -3158,6 +3640,18 @@ class PageEditor(QTextEdit):
             return
         super().keyPressEvent(event)
 
+    def canInsertFromMimeData(self, source) -> bool:
+        # Accept drops/pastes of local media files and raw image data (both
+        # handled in insertFromMimeData). The image branch matters because the
+        # editor is setAcceptRichText(False), so Qt's default would reject
+        # image data and disable (grey out) the context-menu Paste — even
+        # though insertFromMimeData handles it fine.
+        if _media_urls(source):
+            return True
+        if source.hasImage() and self.notebook is not None:
+            return True
+        return super().canInsertFromMimeData(source)
+
     def insertFromMimeData(self, source) -> None:
         # Don't let paste (or drag-drop) land in an uneditable calendar cell.
         cursor = self.textCursor()
@@ -3169,7 +3663,120 @@ class PageEditor(QTextEdit):
             return
         if self._calendar_region(cursor.position()) == "daynum":
             self._enter_day_note_area()
+        # A drag/paste of media files inserts real attachments (image / video /
+        # music) at the cursor rather than dropping the raw file path as text.
+        media = _media_urls(source)
+        if media:
+            self._insert_media_files(media)
+            return
+        # Raw image data (e.g. a copied screenshot) — capture it as a new
+        # attachment so it persists, rather than Qt's transient inline image.
+        if self._paste_image_data(source):
+            return
         super().insertFromMimeData(source)
+
+    def _insert_media_files(self, paths) -> None:
+        """Insert each local media file at the cursor, by kind, in order."""
+        for path in paths:
+            kind = _media_kind(path)
+            if kind == "image":
+                self.insert_image(path)
+            elif kind == "video":
+                self.insert_video(path)
+            elif kind == "music":
+                self.insert_music(path)
+
+    def _paste_image_data(self, source) -> bool:
+        """If ``source`` carries raw image data (a copied screenshot/picture
+        with no file URL), save it as a PNG attachment and insert it. Returns
+        True when handled."""
+        if self.notebook is None or not source.hasImage():
+            return False
+        data = source.imageData()
+        if isinstance(data, QImage):
+            image = data
+        elif isinstance(data, QPixmap):
+            image = data.toImage()
+        else:
+            image = QImage(data)
+        if image.isNull():
+            return False
+        import os
+        import shutil
+        import tempfile
+        # Write under a clean name so the stored attachment is "pasted-image.png"
+        # (add_attachment makes it unique on collision), not a random temp name.
+        tmpdir = tempfile.mkdtemp(prefix="cordage-paste-")
+        tmp = os.path.join(tmpdir, "pasted-image.png")
+        try:
+            if not image.save(tmp, "PNG"):
+                return False
+            self.insert_image(tmp)
+        finally:
+            shutil.rmtree(tmpdir, ignore_errors=True)
+        return True
+
+    # ---- printing ----------------------------------------------------
+
+    def printable_document(self, printer) -> QTextDocument:
+        """A clone of this editor's document with oversized images/posters
+        scaled down to fit the printer's printable area, so wide images/charts
+        aren't clipped off the right edge and tall images aren't cut at the page
+        break when printing / exporting to PDF. (Text wraps and tables/calendars
+        use percentage widths, so only fixed-pixel images need clamping.)"""
+        from PySide6.QtGui import QPageLayout
+        doc = self.document().clone(self)
+        # Available content box in the document's 96-dpi logical pixels — the
+        # unit QTextDocument.print_ lays out in, and the same unit image sizes
+        # are stored in.
+        paint = printer.pageLayout().paintRect(QPageLayout.Unit.Inch)
+        margins = 2 * doc.documentMargin()
+        avail_w = paint.width() * 96.0 - margins
+        avail_h = paint.height() * 96.0 - margins
+        if avail_w > 0 and avail_h > 0:
+            self._shrink_oversized_images(doc, avail_w, avail_h)
+        return doc
+
+    @staticmethod
+    def _shrink_oversized_images(doc: QTextDocument, avail_w: float,
+                                 avail_h: float) -> None:
+        """Scale every top-level image larger than the printable box down to fit
+        (aspect-preserving). Natural-size images (no explicit width/height) are
+        measured from their registered resource so they're clamped too. Targets
+        are collected first, then applied, so reformatting doesn't invalidate
+        the fragment iterator."""
+        targets = []
+        block = doc.begin()
+        while block.isValid():
+            it = block.begin()
+            while not it.atEnd():
+                frag = it.fragment()
+                if frag.isValid() and frag.charFormat().isImageFormat():
+                    img = frag.charFormat().toImageFormat()
+                    w, h = img.width(), img.height()
+                    if not (w and h):
+                        res = doc.resource(
+                            QTextDocument.ResourceType.ImageResource,
+                            QUrl(img.name()))
+                        nat = (res if isinstance(res, QImage)
+                               else res.toImage() if isinstance(res, QPixmap)
+                               else None)
+                        if nat is not None and not nat.isNull():
+                            w = w or nat.width()
+                            h = h or nat.height()
+                    if w and h:
+                        scale = min(1.0, avail_w / w, avail_h / h)
+                        if scale < 1.0:
+                            img.setWidth(w * scale)
+                            img.setHeight(h * scale)
+                            targets.append((frag.position(), frag.length(), img))
+                it += 1
+            block = block.next()
+        for pos, length, img in targets:
+            cur = QTextCursor(doc)
+            cur.setPosition(pos)
+            cur.setPosition(pos + length, QTextCursor.MoveMode.KeepAnchor)
+            cur.setCharFormat(img)
 
     def _maybe_explode_for_edit(self, event) -> bool:
         """Editing keys that would only *partially* change a reference first
@@ -3544,6 +4151,11 @@ class PageEditor(QTextEdit):
             if self._calendar_nav_hit(event.position().toPoint()) is not None:
                 return
             pos = self.cursorForPosition(event.position().toPoint()).position()
+            # A click on a random-tool poster activates it (roll / spin / draw).
+            rnd = self._random_at(pos) or self._random_at(pos - 1)
+            if rnd is not None:
+                self.activate_random(rnd[0], rnd[1])
+                return
             for kind, info in (("video", self._video_at(pos) or self._video_at(pos - 1)),
                                ("music", self._music_at(pos) or self._music_at(pos - 1))):
                 if info is None:
@@ -3588,6 +4200,11 @@ class PageEditor(QTextEdit):
             if self._calendar_region(
                     self.cursorForPosition(point).position()) == "protected":
                 return
+            # A double-click on a random tool must not select the glyph; the
+            # second click's release rolls it again (see mouseReleaseEvent).
+            dpos = self.cursorForPosition(point).position()
+            if (self._random_at(dpos) or self._random_at(dpos - 1)) is not None:
+                return
             if self._settings.link_follow == LINK_FOLLOW_DOUBLE:
                 pos = self.cursorForPosition(event.position().toPoint()).position()
                 link = self._link_at(pos)
@@ -3620,15 +4237,33 @@ class PageEditor(QTextEdit):
         video = self._video_at(pos) or self._video_at(pos - 1)
         music = self._music_at(pos) or self._music_at(pos - 1)
         chart = self._chart_spec_at(pos) or self._chart_spec_at(pos - 1)
+        rnd = self._random_at(pos) or self._random_at(pos - 1)
         is_calendar = (table is not None
                        and table.format().boolProperty(PROP_CALENDAR_KIND))
         # When an object carries its own "Delete X" (works on right-click even
         # with nothing selected), drop the standard selection "Delete" so there
         # aren't two delete entries.
-        if any(x is not None for x in (chart, video, music, image)) or is_calendar:
+        if (any(x is not None for x in (chart, rnd, video, music, image))
+                or is_calendar):
             self._remove_menu_action(menu, "Delete")
         menu.addSeparator()
-        if chart is not None:
+        if rnd is not None:
+            rstart, rspec = rnd
+            verb = {"number": "Roll", "die": "Roll Die", "spinner": "Spin",
+                    "cards": "Draw Card", "table": "Roll"}.get(rspec.kind,
+                                                               "Roll")
+            menu.addAction(verb,
+                           lambda: self.activate_random(rstart, rspec))
+            if rspec.kind == "cards":
+                menu.addAction("Shuffle Deck",
+                               lambda: self.shuffle_random(rstart, rspec))
+            menu.addAction("Edit Random Tool...",
+                           lambda: self.edit_random(rstart, rspec))
+            menu.addAction("Resize...",
+                           lambda: self.resize_random(rstart, rspec))
+            menu.addAction("Delete Random Tool",
+                           lambda: self._delete_random(rstart))
+        elif chart is not None:
             cstart, cspec = chart
             menu.addAction("Edit Chart...",
                            lambda: self.edit_chart(cstart, cspec))
@@ -3731,8 +4366,8 @@ class PageEditor(QTextEdit):
     def _replace_format(self, start: int, end: int,
                         transform) -> None:
         """Walk fragments in [start,end) and replace each with transform(fmt).
-        Lets us swap link styling for suppressed/plain while keeping user
-        formatting that varies across the range."""
+        Swaps link styling for suppressed/plain while keeping user formatting
+        that varies across the range."""
         actions: list[tuple[int, int, QTextCharFormat]] = []
         block = self.document().findBlock(start)
         while block.isValid() and block.position() < end:
@@ -3908,6 +4543,15 @@ class PageTabs(QTabWidget):
     def flush_all(self) -> None:
         for editor in list(self._editors.values()):
             editor.save()
+
+    def reload_all(self) -> None:
+        """Re-read every open editor from disk (after a notebook-wide on-disk
+        edit) so open tabs reflect the change and don't re-save stale content.
+        A tab whose file was deleted out from under it (e.g. in the OS file
+        manager) is skipped rather than crashing the reload."""
+        for editor in list(self._editors.values()):
+            if editor.page.exists():
+                editor.reload()
 
     def close_all(self) -> None:
         self.flush_all()

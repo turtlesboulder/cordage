@@ -36,6 +36,8 @@ class FormattingBar(QToolBar):
         super().__init__("Format", parent)
         self.setMovable(False)
         self._editor: "PageEditor | None" = None
+        # _sync sets the toggle states programmatically; _suspend keeps those
+        # setChecked calls from firing the apply slots back at the editor.
         self._suspend = False
         self._last_text_color = QColor(DEFAULT_TEXT_COLOR)
         self._last_highlight = QColor(DEFAULT_HIGHLIGHT)
@@ -170,8 +172,8 @@ class FormattingBar(QToolBar):
             self._editor.schedule_save()
             return
         if self._editor.has_match_scope():
-            # The user just clicked "Select Matches" in the find bar — apply
-            # this format to every match instead of nothing.
+            # A match scope is active (the find bar's "Select Matches"):
+            # apply the format to every match instead of nothing.
             self._editor.apply_format_to_scope(fmt)
             return
         # No selection: tag the cursor's current format so the next
@@ -192,6 +194,9 @@ class FormattingBar(QToolBar):
     def _apply_underline(self, on: bool) -> None:
         fmt = QTextCharFormat()
         fmt.setFontUnderline(on)
+        # PROP_USER_UL marks this as an explicit user choice so link styling
+        # doesn't overwrite it on the next autolink pass (PROP_USER_FG below
+        # does the same for text color).
         fmt.setProperty(PROP_USER_UL, True)
         self._merge(fmt)
 

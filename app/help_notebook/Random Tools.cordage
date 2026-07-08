@@ -1,0 +1,79 @@
+{
+ "version": 2,
+ "blocks": [
+  {
+   "kind": "text",
+   "text": "Random Tools\nInsert → Random Tool… (Ctrl+Shift+D) adds an interactive randomizer to the page. Click it to activate; right-click for Edit, Resize and Delete. The last result is saved with the page.\n\n\nThe five tools\n• Number — a random value between a minimum and maximum (optionally whole numbers only).\n• Die — rolls 1 to the number of sides.\n• Spinner — a wheel of options; spinning lands on one.\n• Cards — a deck you write yourself. Clicking draws the next card, and an empty deck reshuffles itself on the next draw; right-click → Shuffle Deck to reshuffle early.\n• Weighted table — rows of weight | text; activating picks a row with probability proportional to its weight.\n\n\nVariables and chaining\nThe numeric settings (minimum, maximum, sides, weights) are arithmetic expressions, so a die can have sides = dragons * 2 using the page's variables.\n\nGive a tool a Name and its latest result becomes a page variable: a die named hp makes hp usable in expressions, which recompute after every roll. A text outcome that is itself an expression (a spinner section reading num + 5) publishes its evaluated value.\n\nIn a weighted table, a row whose text is @Name rolls the tool named Name and uses its result — so tables can chain into other tables, spinners or dice.\n\n",
+   "formats": [
+    {
+     "start": 0,
+     "end": 12,
+     "bold": true,
+     "font_size": 18
+    },
+    {
+     "start": 36,
+     "end": 48,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 199,
+     "end": 213,
+     "bold": true,
+     "font_size": 14
+    },
+    {
+     "start": 216,
+     "end": 222,
+     "bold": true
+    },
+    {
+     "start": 305,
+     "end": 308,
+     "bold": true
+    },
+    {
+     "start": 345,
+     "end": 352,
+     "bold": true
+    },
+    {
+     "start": 400,
+     "end": 405,
+     "bold": true
+    },
+    {
+     "start": 568,
+     "end": 582,
+     "bold": true
+    },
+    {
+     "start": 593,
+     "end": 606,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 678,
+     "end": 700,
+     "bold": true,
+     "font_size": 14
+    },
+    {
+     "start": 803,
+     "end": 822,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1070,
+     "end": 1077,
+     "background": "#eef1f4"
+    },
+    {
+     "start": 1152,
+     "end": 1157,
+     "background": "#eef1f4"
+    }
+   ]
+  }
+ ]
+}

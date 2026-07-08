@@ -14,23 +14,37 @@ LINK_FOLLOW_CTRL = "ctrl"
 LINK_FOLLOW_DOUBLE = "double"
 LINK_FOLLOW_CHOICES = (LINK_FOLLOW_SINGLE, LINK_FOLLOW_CTRL, LINK_FOLLOW_DOUBLE)
 
-# The color a link changes to to be distinguishable, if it had default text color.
+# Foreground color links are styled with (unless the user set their own
+# color on the text). The theme may substitute its own default; see
+# gui/theme.py::editor_colors.
 DEFAULT_LINK_COLOR = "#2a6dd6"
 
-# The color a word is highlighted as if it matches a searched string.
+# Background color painted over search matches.
 DEFAULT_HIGHLIGHT_COLOR = "#fff176"
 
-# The amount of milliseconds after an action has been performed in order to trigger an autosave.
-DEFAULT_AUTOSAVE_MS = 1000  # 0 disables autosave
+# Milliseconds of editing inactivity before an autosave; 0 disables autosave.
+DEFAULT_AUTOSAVE_MS = 1000
 
-# The size of text.
+# Point size used when Qt can't report a platform font size (headless, or
+# no QApplication yet).
 FALLBACK_FONT_SIZE = 9
 
-# If the app should insert into a page the name of the page, and the date it was created.
+# When True, a new page is seeded from the template below instead of
+# starting empty.
 DEFAULT_PAGE_SEED = False
 
-# The character that must come before a varaible before it can be considered as such.
-# An empty string indicates no prefix is required.
+# Template a new page is seeded with (when enabled). ``{name}`` becomes the
+# page name (styled as a heading), ``{date}`` today's ISO date. The default
+# reproduces the original behavior: name + date + a blank line.
+DEFAULT_PAGE_TEMPLATE = "{name}\n{date}\n\n"
+
+# When True, page names typed anywhere in the notebook become links
+# automatically. Manual links are unaffected by this switch.
+DEFAULT_AUTO_LINK = True
+
+# Prefix character required in front of a name for it to count as an
+# arithmetic variable (definition and reference). Empty means no prefix
+# is required.
 DEFAULT_VARIABLE_SIGIL = ""
 
 # Key that converts the arithmetic expression at the cursor into a
@@ -66,6 +80,8 @@ class Settings:
     autosave_delay_ms: int = DEFAULT_AUTOSAVE_MS
     default_font_size: int = 0  # 0 means: resolve to platform_default_font_size()
     new_page_seed: bool = DEFAULT_PAGE_SEED
+    new_page_template: str = DEFAULT_PAGE_TEMPLATE
+    auto_link: bool = DEFAULT_AUTO_LINK
     variable_sigil: str = DEFAULT_VARIABLE_SIGIL
     expr_evaluate_key: str = DEFAULT_EVALUATE_KEY
     auto_evaluate_expressions: bool = DEFAULT_AUTO_EVALUATE
@@ -105,6 +121,14 @@ class Settings:
         value = store.value("preferences/new_page_seed")
         if value is not None:
             result.new_page_seed = _as_bool(value)
+
+        value = store.value("preferences/new_page_template")
+        if isinstance(value, str) and value:
+            result.new_page_template = value
+
+        value = store.value("preferences/auto_link")
+        if value is not None:
+            result.auto_link = _as_bool(value)
 
         value = store.value("preferences/variable_sigil")
         if isinstance(value, str):
@@ -146,6 +170,8 @@ class Settings:
         store.setValue("preferences/autosave_delay_ms", self.autosave_delay_ms)
         store.setValue("preferences/default_font_size", self.default_font_size)
         store.setValue("preferences/new_page_seed", self.new_page_seed)
+        store.setValue("preferences/new_page_template", self.new_page_template)
+        store.setValue("preferences/auto_link", self.auto_link)
         store.setValue("preferences/variable_sigil", self.variable_sigil)
         store.setValue("preferences/expr_evaluate_key", self.expr_evaluate_key)
         store.setValue("preferences/auto_evaluate_expressions",

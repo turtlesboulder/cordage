@@ -349,7 +349,9 @@ def find_reference_candidates(text: str, env_names: set[str],
         start, end = match.start(), match.end()
         if _overlaps_skip(start, end):
             continue
-        # Skip if a previously matched expression already covers this call.
+        # Skip a call already inside a variable-reference span above —
+        # tagging it separately would create two overlapping references
+        # over the same text.
         if any(start < pe and end > ps for ps, pe, _ in spans):
             continue
         if (match.group(1) not in ALLOWED_FUNCTIONS

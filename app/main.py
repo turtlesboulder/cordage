@@ -20,7 +20,7 @@ def _strip_foreign_site_packages() -> None:
         is_pkg_dir = entry and (
             "site-packages" in norm or "dist-packages" in norm)
         if is_pkg_dir and not norm.startswith(keep_roots):
-            continue  # foreign site-packages — skip it
+            continue
         cleaned.append(entry)
     sys.path[:] = cleaned
 
@@ -41,8 +41,8 @@ def main() -> int:
     icon = resource_path("cordage.png")
     if icon.exists():
         app.setWindowIcon(QIcon(str(icon)))
-    # Snap glyph stems to the pixel grid for crisper UI text (reduces the fuzzy,
-    # color-fringed look of thin strokes from sub-pixel positioning).
+    # Hinting preference controls if glyphs snap to the pixel grid.
+    # More hinting results in sharper text, but can distort shapes.
     ui_font = app.font()
     ui_font.setHintingPreference(QFont.HintingPreference.PreferFullHinting)
     app.setFont(ui_font)

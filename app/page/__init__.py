@@ -31,6 +31,10 @@ from page.checklist import (
 )
 from page.image import IMAGE_CHAR, ImageSpan
 from page.music import MUSIC_CHAR, MusicSpan
+from page.random import (
+    RANDOM_CHAR, RandomSpan, RandomSpec, random_spec_from_dict,
+    random_spec_to_dict,
+)
 from page.table import CellContent, TableBlock, cell_address
 from page.video import VIDEO_CHAR, VideoSpan
 
@@ -110,6 +114,7 @@ class TextBlock:
     musics: list[MusicSpan] = field(default_factory=list)
     checkboxes: list[CheckboxSpan] = field(default_factory=list)
     charts: list[ChartSpan] = field(default_factory=list)
+    randoms: list[RandomSpan] = field(default_factory=list)
 
 
 # A "block" is one of these structural element types. New structured content
@@ -326,6 +331,15 @@ def _chart_to_json(chart: ChartSpan) -> dict:
     return {"start": chart.start, "spec": spec_to_dict(chart.spec)}
 
 
+def _random_from_json(item: dict) -> RandomSpan:
+    return RandomSpan(start=int(item["start"]),
+                      spec=random_spec_from_dict(item.get("spec", {})))
+
+
+def _random_to_json(rnd: RandomSpan) -> dict:
+    return {"start": rnd.start, "spec": random_spec_to_dict(rnd.spec)}
+
+
 def _music_from_json(item: dict) -> MusicSpan:
     return MusicSpan(
         start=int(item["start"]),
@@ -395,10 +409,16 @@ def _text_block_from_json(data: dict) -> TextBlock:
             charts.append(_chart_from_json(item))
         except (KeyError, TypeError, ValueError):
             continue
+    randoms: list[RandomSpan] = []
+    for item in data.get("randoms", []):
+        try:
+            randoms.append(_random_from_json(item))
+        except (KeyError, TypeError, ValueError):
+            continue
     return TextBlock(text=str(data.get("text", "")), links=links,
                      formats=formats, expressions=expressions, images=images,
                      videos=videos, musics=musics, checkboxes=checkboxes,
-                     charts=charts)
+                     charts=charts, randoms=randoms)
 
 
 def _text_block_to_json(block: TextBlock) -> dict:
@@ -420,6 +440,8 @@ def _text_block_to_json(block: TextBlock) -> dict:
         entry["checkboxes"] = [_checkbox_to_json(cb) for cb in block.checkboxes]
     if block.charts:
         entry["charts"] = [_chart_to_json(ch) for ch in block.charts]
+    if block.randoms:
+        entry["randoms"] = [_random_to_json(rn) for rn in block.randoms]
     return entry
 
 
@@ -575,5 +597,6 @@ __all__ = ["Page", "PageDocument", "Link", "FormatSpan", "Expression",
            "ImageSpan", "IMAGE_CHAR", "VideoSpan", "VIDEO_CHAR",
            "MusicSpan", "MUSIC_CHAR", "CheckboxSpan", "CHECKBOX_UNCHECKED",
            "CHECKBOX_CHECKED", "ChartSpan", "ChartSpec", "CHART_CHAR",
-           "spec_to_dict", "spec_from_dict", "CalendarBlock",
-           "PAGE_SUFFIX", "DOC_VERSION"]
+           "spec_to_dict", "spec_from_dict", "RandomSpan", "RandomSpec",
+           "RANDOM_CHAR", "random_spec_to_dict", "random_spec_from_dict",
+           "CalendarBlock", "PAGE_SUFFIX", "DOC_VERSION"]

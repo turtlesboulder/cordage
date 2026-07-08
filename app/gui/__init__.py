@@ -7,6 +7,7 @@ plus a toolbar, a menu bar, and a status bar.
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from pathlib import Path
 
@@ -32,9 +33,11 @@ from gui.bookmarks import BookmarkPanel
 from gui.directory import NotebookTree
 from gui.find import FindBar, NotebookFindDialog
 from gui.formatting import FormattingBar
+from gui.graph import GraphDialog
 from gui.index import PageDirectoryDialog
 from gui.insert import (
     ChartDialog, ExportSiteDialog, InsertTableDialog, InsertVariableDialog,
+    RandomDialog, RecentNotebooksDialog,
 )
 from gui.navigate import GoToPageDialog
 from gui.preferences import PreferencesDialog
@@ -47,6 +50,8 @@ from settings import Settings
 __all__ = ["MainWindow"]
 
 _LAST_NOTEBOOK_KEY = "last_notebook"
+_RECENT_NOTEBOOKS_KEY = "recent_notebooks"
+_RECENT_NOTEBOOKS_MAX = 10
 
 
 def _valid_name(name: str) -> bool:
@@ -65,6 +70,7 @@ class MainWindow(QMainWindow):
         self._navigating: bool = False
         self._preview_server = None        # local website-preview HTTP server
         self._last_export_dir: str | None = None
+        self._graph_dialog: GraphDialog | None = None
 
         self.settings = Settings.load()
         # Apply the theme to the whole application before building chrome so
@@ -96,8 +102,9 @@ class MainWindow(QMainWindow):
         splitter.setStretchFactor(1, 1)
         splitter.setSizes([240, 760])
 
-        # Bookmark side panel: a thin toggle strip at the right edge, the
-        # list itself collapsed by default. Not menu-driven.
+        # Bookmark side panel, docked right of the splitter. Hidden by
+        # default; the 🔖 toggle at the far right of the main toolbar
+        # (built in _build_toolbar) shows and hides it.
         self.bookmark_panel = BookmarkPanel(self)
         self.bookmark_panel.pageRequested.connect(self._open_bookmark)
 
@@ -172,6 +179,10 @@ class MainWindow(QMainWindow):
     # ---- chrome -------------------------------------------------------
 
     def _build_menus(self) -> None:
+        # Every action goes through _add with a stable action_id so the
+        # Shortcuts preference can list it and apply user overrides.
+        # Actions that need a notebook/page start disabled and are enabled
+        # by _set_notebook / _on_current_page.
         bar = self.menuBar()
 
         file_menu = bar.addMenu("&File")
@@ -266,6 +277,8 @@ class MainWindow(QMainWindow):
                   self.insert_chart, "Ctrl+Shift+G")
         self._add(insert_menu, "insert.calendar", "Ca&lendar",
                   self.insert_calendar, "Ctrl+Shift+E")
+        self._add(insert_menu, "insert.random", "Ran&dom Tool...",
+                  self.insert_random, "Ctrl+Shift+D")
         self._add(insert_menu, "insert.image", "&Image...",
                   self.insert_image, "Ctrl+Shift+I")
         self._add(insert_menu, "insert.video", "&Video...",
@@ -281,6 +294,13 @@ class MainWindow(QMainWindow):
                   self.open_word_count, "Ctrl+Shift+W")
         self._add(tools_menu, "tools.prune_attachments",
                   "Remove &Unused Attachments", self.prune_attachments)
+        self._add(tools_menu, "tools.remove_dead_links",
+                  "Remove &Dead Links", self.remove_dead_links)
+        tools_menu.addSeparator()
+        self._add(tools_menu, "tools.print_page", "&Print Page...",
+                  self.print_page)
+        self._add(tools_menu, "tools.export_pdf", "Export Page to P&DF...",
+                  self.export_pdf)
         tools_menu.addSeparator()
         self._add(tools_menu, "tools.find", "&Find...", self.show_find,
                   QKeySequence.StandardKey.Find)
@@ -299,6 +319,8 @@ class MainWindow(QMainWindow):
         )
         self.incoming_links_action.setEnabled(False)
         self.outgoing_links_action.setEnabled(False)
+        self._add(tools_menu, "tools.notebook_graph", "Notebook &Graph...",
+                  self.show_notebook_graph)
         nav_menu = bar.addMenu("&Navigate")
         self.back_action = self._add(nav_menu, "navigate.back", "&Back",
                                      self.back, "Alt+Left")
@@ -372,6 +394,9 @@ class MainWindow(QMainWindow):
             button.setMinimumSize(36, 30)
 
     def _add(self, menu, action_id, text, slot, shortcut=None) -> QAction:
+        """Add a menu action and register it (by ``action_id``) for the
+        Shortcuts preference. The given shortcut is the factory default;
+        _apply_shortcuts overlays any user override from Settings."""
         action = QAction(text, self)
         action.triggered.connect(slot)
         default_str = ""
@@ -452,11 +477,15 @@ class MainWindow(QMainWindow):
             except ValueError:
                 pass
         self.bookmark_panel.set_current(rel)
+        if self._graph_dialog is not None:
+            self._graph_dialog.set_current(rel)
         if path is not None and not self._navigating:
             self._record_visit(Path(path))
         self._update_history_actions()
 
     def _record_visit(self, path: Path) -> None:
+        # Browser-style history: visiting a page while positioned mid-history
+        # discards the forward entries.
         if (self._history_pos >= 0
                 and self._history[self._history_pos] == path):
             return
@@ -489,6 +518,8 @@ class MainWindow(QMainWindow):
         target = self._history[self._history_pos]
         if not target.exists():
             return
+        # _navigating suppresses _record_visit: a back/forward jump moves
+        # within the history rather than appending to it.
         self._navigating = True
         try:
             self.tabs.open_page(self.notebook.page_at(target))
@@ -515,8 +546,27 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Notebook: {notebook.name}")
         if remember:
             QSettings().setValue(_LAST_NOTEBOOK_KEY, str(notebook.path))
+            self._remember_recent(str(notebook.path))
         self.bookmark_panel.set_notebook(notebook)
         self._update_home_action()
+        self._refresh_graph()
+
+    @staticmethod
+    def _recent_notebooks() -> list[str]:
+        """The recent-notebook paths, most-recent first."""
+        val = QSettings().value(_RECENT_NOTEBOOKS_KEY)
+        if not val:
+            return []
+        if isinstance(val, str):
+            return [val]
+        return [str(p) for p in val]
+
+    def _remember_recent(self, path: str) -> None:
+        norm = str(Path(path))
+        recents = [p for p in self._recent_notebooks() if str(Path(p)) != norm]
+        recents.insert(0, norm)
+        del recents[_RECENT_NOTEBOOKS_MAX:]
+        QSettings().setValue(_RECENT_NOTEBOOKS_KEY, recents)
 
     def _update_home_action(self) -> None:
         target = self._home_page_path()
@@ -538,7 +588,10 @@ class MainWindow(QMainWindow):
         if not path.is_dir():
             return
         self._set_notebook(Notebook.open(path))
-        # Open the notebook's home page (if any) as the landing tab.
+        self._open_home_page()
+
+    def _open_home_page(self) -> None:
+        """Open the current notebook's home page (if any) as a landing tab."""
         target = self._home_page_path()
         if target is not None and target.exists():
             self.tabs.open_page(self.notebook.page_at(target))
@@ -605,6 +658,15 @@ class MainWindow(QMainWindow):
         if dialog.exec() and dialog.spec is not None:
             editor.insert_chart(dialog.spec)
 
+    def insert_random(self) -> None:
+        editor = self.tabs.current_editor()
+        if editor is None or self.notebook is None:
+            QMessageBox.information(self, "No page", "Open a page first.")
+            return
+        dialog = RandomDialog(parent=self)
+        if dialog.exec() and dialog.spec is not None:
+            editor.insert_random(dialog.spec)
+
     def insert_calendar(self) -> None:
         editor = self.tabs.current_editor()
         if editor is None:
@@ -651,6 +713,64 @@ class MainWindow(QMainWindow):
             "No unused attachments found." if removed == 0
             else f"Removed {removed} unused attachment"
                  f"{'s' if removed != 1 else ''}.")
+
+    def remove_dead_links(self) -> None:
+        if self.notebook is None:
+            return
+        # Flush open editors so the on-disk pages reflect current links, run the
+        # cleanup, then reload open tabs so they don't re-save the dead links.
+        self.tabs.flush_all()
+        removed = self.notebook.remove_dead_links()
+        self.tabs.reload_all()
+        QMessageBox.information(
+            self, "Remove Dead Links",
+            "No dead links found." if removed == 0
+            else f"Removed {removed} dead link{'s' if removed != 1 else ''} "
+                 "(link text was kept).")
+
+    def print_page(self) -> None:
+        """Send the current page's document to a printer via the system print
+        dialog."""
+        editor = self.tabs.current_editor()
+        if editor is None:
+            QMessageBox.information(self, "Print", "Open a page first.")
+            return
+        try:
+            from PySide6.QtPrintSupport import QPrintDialog, QPrinter
+        except ImportError:
+            QMessageBox.warning(self, "Print", "Printing is unavailable "
+                                "(QtPrintSupport is not installed).")
+            return
+        printer = QPrinter(QPrinter.PrinterMode.HighResolution)
+        dialog = QPrintDialog(printer, self)
+        dialog.setWindowTitle("Print Page")
+        if dialog.exec():
+            editor.printable_document(printer).print_(printer)
+
+    def export_pdf(self) -> None:
+        """Render the current page's document to a PDF file."""
+        editor = self.tabs.current_editor()
+        if editor is None:
+            QMessageBox.information(self, "Export to PDF", "Open a page first.")
+            return
+        try:
+            from PySide6.QtPrintSupport import QPrinter
+        except ImportError:
+            QMessageBox.warning(self, "Export to PDF", "PDF export is "
+                                "unavailable (QtPrintSupport is not installed).")
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Export Page to PDF", f"{editor.page.name}.pdf",
+            "PDF files (*.pdf)")
+        if not path:
+            return
+        if not path.lower().endswith(".pdf"):
+            path += ".pdf"
+        printer = QPrinter(QPrinter.PrinterMode.HighResolution)
+        printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
+        printer.setOutputFileName(path)
+        editor.printable_document(printer).print_(printer)
+        QMessageBox.information(self, "Export to PDF", f"Saved PDF to:\n{path}")
 
     def insert_image(self) -> None:
         editor = self.tabs.current_editor()
@@ -703,6 +823,9 @@ class MainWindow(QMainWindow):
                 if home_change is not None:
                     self.notebook.home_page = home_change
             self._update_home_action()
+            # Rebuild the graph window (if open) so it picks up the new
+            # theme colors and link-follow gesture.
+            self._refresh_graph()
 
     def go_home(self) -> None:
         target = self._home_page_path()
@@ -782,6 +905,47 @@ class MainWindow(QMainWindow):
         url = self._preview_server.start(directory)
         QDesktopServices.openUrl(QUrl(url))
 
+    def show_notebook_graph(self) -> None:
+        """Open (or refresh) the non-modal notebook graph window."""
+        if self.notebook is None:
+            QMessageBox.information(self, "No notebook",
+                                    "Create or open a notebook first.")
+            return
+        # Flush open editors so the graph reflects unsaved edits on disk.
+        self.tabs.flush_all()
+        if self._graph_dialog is None:
+            self._graph_dialog = GraphDialog(self)
+            self._graph_dialog.pageRequested.connect(self._open_graph_page)
+            self._graph_dialog.refreshRequested.connect(
+                self.show_notebook_graph)
+        self._graph_dialog.set_graph(self.notebook, self._current_rel(),
+                                     self.settings)
+        self._graph_dialog.show()
+        self._graph_dialog.raise_()
+        self._graph_dialog.activateWindow()
+
+    def _current_rel(self) -> str | None:
+        path = self._active_page_path()
+        if path is None or self.notebook is None:
+            return None
+        try:
+            return self.notebook.rel_id(path)
+        except ValueError:
+            return None
+
+    def _open_graph_page(self, rel: str) -> None:
+        if self.notebook is None:
+            return
+        page = self.notebook.page_for_id(rel)
+        if page.exists():
+            self.tabs.open_page(page)
+
+    def _refresh_graph(self) -> None:
+        """Rebuild the graph window (if open) after a notebook mutation."""
+        if self._graph_dialog is not None and self._graph_dialog.isVisible():
+            self._graph_dialog.set_graph(self.notebook, self._current_rel(),
+                                         self.settings)
+
     def show_incoming_links(self) -> None:
         editor = self.tabs.current_editor()
         if editor is None or self.notebook is None:
@@ -823,11 +987,24 @@ class MainWindow(QMainWindow):
         )
         dialog.exec()
 
-    @staticmethod
-    def _seed_document(name: str) -> PageDocument:
+    def _seed_document(self, name: str) -> PageDocument:
+        """Build a new page's starting content from the user's template.
+        ``{name}`` becomes the page name styled as a heading; ``{date}``
+        today's ISO date."""
+        template = self.settings.new_page_template
         today = date.today().isoformat()
-        text = f"{name}\n{today}\n\n"
-        formats = [FormatSpan(start=0, end=len(name), bold=True, font_size=16)]
+        text = ""
+        formats: list[FormatSpan] = []
+        for part in re.split(r"(\{name\}|\{date\})", template):
+            if part == "{name}":
+                formats.append(FormatSpan(start=len(text),
+                                          end=len(text) + len(name),
+                                          bold=True, font_size=16))
+                text += name
+            elif part == "{date}":
+                text += today
+            else:
+                text += part
         return PageDocument(text=text, formats=formats)
 
     def open_word_count(self) -> None:
@@ -894,15 +1071,20 @@ class MainWindow(QMainWindow):
         self.tabs.open_page(home)
 
     def open_notebook(self) -> None:
-        path = QFileDialog.getExistingDirectory(self, "Open notebook folder")
-        if not path:
+        dialog = RecentNotebooksDialog(self._recent_notebooks(), self)
+        accepted = dialog.exec()
+        # Persist any "Remove from List" edits, even if the user cancelled.
+        QSettings().setValue(_RECENT_NOTEBOOKS_KEY, dialog.kept_recents())
+        if not accepted or not dialog.selected_path:
             return
         try:
-            notebook = Notebook.open(Path(path))
-        except NotADirectoryError:
-            QMessageBox.critical(self, "Open failed", "That is not a folder.")
+            notebook = Notebook.open(Path(dialog.selected_path))
+        except (NotADirectoryError, FileNotFoundError):
+            QMessageBox.critical(self, "Open failed",
+                                 "That folder isn't an openable notebook.")
             return
         self._set_notebook(notebook)
+        self._open_home_page()
 
     # ---- page / folder actions ---------------------------------------
 
@@ -985,6 +1167,7 @@ class MainWindow(QMainWindow):
         self._reopen(open_paths, active, remap)
         self._update_home_action()
         self.bookmark_panel.refresh()
+        self._refresh_graph()
 
     @staticmethod
     def _folder_remap(old: Path, new: Path):
@@ -1000,6 +1183,10 @@ class MainWindow(QMainWindow):
         return remap
 
     def _reopen(self, paths, active, remap) -> None:
+        """Close every tab and reopen ``paths`` through ``remap`` (old path →
+        new path), restoring the active tab. Used after rename/delete/replace
+        so open editors pick up the rewritten files instead of re-saving
+        stale content over them."""
         self.tabs.close_all()
         target_active = Path(remap(active)) if active is not None else None
         for path in paths:
@@ -1042,6 +1229,7 @@ class MainWindow(QMainWindow):
         self._reopen(open_paths, active, lambda p: Path(p))
         self._update_home_action()
         self.bookmark_panel.refresh()
+        self._refresh_graph()
 
     def open_page(self) -> None:
         if self.notebook is None:

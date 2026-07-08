@@ -140,6 +140,8 @@ class PreferencesDialog(QDialog):
 
         self._font_size = QSpinBox(page)
         self._font_size.setRange(6, 72)
+        # A stored size of 0 means "platform default"; show the resolved
+        # value rather than 0 in the spinbox.
         size = settings.default_font_size
         if size <= 0:
             size = platform_default_font_size()
@@ -154,12 +156,34 @@ class PreferencesDialog(QDialog):
         self._autosave.setValue(settings.autosave_delay_ms)
         form.addRow("Autosave delay:", self._autosave)
 
+        self._auto_link = QCheckBox(
+            "Automatically link page names typed in the text", page
+        )
+        self._auto_link.setChecked(settings.auto_link)
+        self._auto_link.setToolTip(
+            "When off, links are only created manually (right-click → "
+            "Add Link…). Existing manual links are unaffected."
+        )
+        form.addRow("", self._auto_link)
+
         self._new_page_seed = QCheckBox(
-            "Insert page name (as a heading) and today's date on new pages",
-            page,
+            "Pre-fill new pages from the template below", page
         )
         self._new_page_seed.setChecked(settings.new_page_seed)
         form.addRow("", self._new_page_seed)
+
+        from PySide6.QtWidgets import QPlainTextEdit
+        self._new_page_template = QPlainTextEdit(page)
+        self._new_page_template.setPlainText(settings.new_page_template)
+        self._new_page_template.setFixedHeight(72)
+        self._new_page_template.setToolTip(
+            "{name} is replaced with the page name (styled as a heading); "
+            "{date} with today's date."
+        )
+        self._new_page_template.setEnabled(settings.new_page_seed)
+        self._new_page_seed.toggled.connect(
+            self._new_page_template.setEnabled)
+        form.addRow("New page template:", self._new_page_template)
 
         from PySide6.QtWidgets import QLineEdit
         self._variable_sigil = QLineEdit(page)
@@ -190,6 +214,9 @@ class PreferencesDialog(QDialog):
             self._trig_units.setCurrentIndex(index)
         form.addRow("Trig argument units:", self._trig_units)
 
+        # Home page is per-notebook (stored in cordage.json, not Settings), so
+        # the row only appears when a notebook is open and Reset to Defaults
+        # leaves it alone.
         if self._notebook is not None:
             self._home_combo = QComboBox(page)
             self._home_combo.addItem("(none)", "")
@@ -252,6 +279,9 @@ class PreferencesDialog(QDialog):
             default_font_size=self._font_size.value(),
             autosave_delay_ms=self._autosave.value(),
             new_page_seed=self._new_page_seed.isChecked(),
+            new_page_template=(self._new_page_template.toPlainText()
+                               or Settings().new_page_template),
+            auto_link=self._auto_link.isChecked(),
             variable_sigil=self._variable_sigil.text(),
             expr_evaluate_key=self._evaluate_key.keySequence().toString(),
             auto_evaluate_expressions=self._auto_evaluate.isChecked(),
@@ -280,6 +310,8 @@ class PreferencesDialog(QDialog):
         self._font_size.setValue(defaults.default_font_size)
         self._autosave.setValue(defaults.autosave_delay_ms)
         self._new_page_seed.setChecked(defaults.new_page_seed)
+        self._new_page_template.setPlainText(defaults.new_page_template)
+        self._auto_link.setChecked(defaults.auto_link)
         self._variable_sigil.setText(defaults.variable_sigil)
         self._evaluate_key.setKeySequence(QKeySequence(defaults.expr_evaluate_key))
         self._auto_evaluate.setChecked(defaults.auto_evaluate_expressions)

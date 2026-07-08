@@ -196,6 +196,8 @@ def _emit_run(text: str, fmt, link, expr_formula, ctx: _Ctx) -> str:
 
 
 def _fill(spans, n, value_of):
+    """Per-character lookup array for a span list: ``arr[i]`` is
+    ``value_of(span)`` for the span covering offset ``i``, else None."""
     arr = [None] * n
     for span in spans:
         v = value_of(span)
@@ -205,6 +207,14 @@ def _fill(spans, n, value_of):
 
 
 def _render_text_block(block: TextBlock, ctx: _Ctx) -> str:
+    """One prose block → ``<p>`` paragraphs.
+
+    Character-by-character walk over the block text: each char carries a
+    (format, link, expression) triple from the per-character arrays below;
+    consecutive chars with the same triple coalesce into one run, and each
+    run becomes a single ``<span>``/``<a>``. Object chars (the U+FFFC
+    placeholders and checkbox glyphs) are swapped for their HTML at their
+    recorded offset."""
     text = block.text
     n = len(text)
     styles = _fill(block.formats, n, lambda f: f)
@@ -222,6 +232,8 @@ def _render_text_block(block: TextBlock, ctx: _Ctx) -> str:
         objs[cb.start] = f'<input type="checkbox" disabled{checked}>'
     for ch in block.charts:
         objs[ch.start] = _chart_html(ch, ctx)
+    for rn in block.randoms:
+        objs[rn.start] = _random_html(rn)
 
     paragraphs: list[str] = []
     segs: list[str] = []
@@ -247,6 +259,8 @@ def _render_text_block(block: TextBlock, ctx: _Ctx) -> str:
             flush()
             segs.append(objs[i])
             continue
+        # id() compares FormatSpan identity: two adjacent spans with equal
+        # styling still break the run, matching the stored span boundaries.
         key = (id(styles[i]), links[i], exprs[i])
         if not have_run or key != (id(run_fmt), run_link, run_expr):
             flush()
@@ -272,6 +286,16 @@ def _media_html(kind: str, span, ctx: _Ctx) -> str:
     if kind == "video":
         return f'<video controls src="{src}"{size}></video>'
     return f'<audio controls src="{src}"></audio>'
+
+
+def _random_html(rn) -> str:
+    """A random tool exports as a static badge showing its last result (the
+    export is a read-only snapshot; there's nothing to roll)."""
+    spec = rn.spec
+    label = spec.name or spec.kind
+    result = spec.result or "not rolled"
+    return (f'<span class="random" title="{html.escape(label, quote=True)}">'
+            f'&#127922; {html.escape(result)}</span>')
 
 
 def _chart_series(spec, ctx: _Ctx) -> list:
@@ -439,6 +463,8 @@ main {{ flex: 1; padding: 24px 32px; max-width: 900px; }}
 main p {{ margin: 0 0 0.6em; }}
 a {{ color: {link}; }}
 .expr {{ color: {expr}; }}
+.random {{ border: 1px solid {border}; border-radius: 6px; padding: 1px 8px;
+           background: {alt}; white-space: nowrap; }}
 table.grid, table.calendar {{ border-collapse: collapse; margin: 0.5em 0; }}
 table.grid td, table.calendar td, table.calendar th {{
     border: 1px solid {border}; padding: 4px 8px; vertical-align: top; }}

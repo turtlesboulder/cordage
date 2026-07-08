@@ -37,6 +37,7 @@ hiddenimports = [
     "gui.site_export",
     "gui.chart_render",
     "matplotlib.backends.backend_agg",
+    "PySide6.QtPrintSupport",   # Tools → Print / Export to PDF (lazy import)
 ]
 
 a = Analysis(

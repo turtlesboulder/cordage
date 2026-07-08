@@ -1,11 +1,11 @@
 """Application light/dark theming.
 
 Qt's native styles largely ignore ``QPalette`` for backgrounds, so a dark
-palette wouldn't actually paint dark. We therefore set the **Fusion** style
-once and drive every surface from a ``QPalette`` (Fusion honours it fully),
-which themes menus, toolbars, the tree, tabs, scrollbars, dialogs, and the
-editor chrome uniformly. Light mode is Fusion + a light palette — close to the
-previous native look, not pixel-identical.
+palette wouldn't actually paint dark. The app instead sets the **Fusion**
+style once and drives every surface from a ``QPalette`` (Fusion honours it
+fully), which themes menus, toolbars, the tree, tabs, scrollbars, dialogs, and
+the editor chrome uniformly. Light mode is Fusion + a light palette — close to
+the native look, not pixel-identical.
 
 The editor's accent colors (link / computed-reference / search highlight) are
 not palette roles, so they're provided here per theme via :func:`editor_colors`
@@ -40,19 +40,38 @@ _EDITOR_COLORS = {
     "light": EditorColors(link="#2a6dd6", expression="#2e7d32", highlight="#fff176"),
 }
 
-# Role values per theme. Each entry: (role_name, "#rrggbb").
+# QPalette role values per theme. What each role paints under Fusion:
+#   Window / WindowText     window chrome (toolbars, status bar, dialog bodies)
+#                           and its text (labels, dialog prose)
+#   Base / AlternateBase    content backgrounds (editor page, file tree, input
+#                           fields); AlternateBase is the zebra-stripe row color
+#                           in views that enable it
+#   Text / PlaceholderText  text on Base surfaces (editor, tree) / grey hint
+#                           text in empty inputs
+#   Button / ButtonText     button + toolbar-item face and label
+#   Highlight / HighlightedText  selected item background/text in views and
+#                           inputs (search highlights are separate — the editor
+#                           paints those via EditorColors)
+#   BrightText              contrast text on dark/colored fills (rarely hit)
+#   ToolTipBase/ToolTipText tooltip fill/text
+#   Link                    default anchor color (the editor overrides links
+#                           with EditorColors/Settings)
+#   _disabled               not a Qt role — applied to the Disabled color group
+#                           for text roles in palette() below
+# Surfaces the palette can't reach (hover states, tab chrome, input-field
+# contrast) are handled by the QSS stylesheet further down.
 _PALETTES = {
-    "dark": {# Window seems to be the color behind the toolbars, the status bar, the scrollbar, and the border on the edge of the application.
-        "Window": "#252625", "WindowText": "#cacaca", # WindowText is the text inside certain windows such as the preferences or labels for inputs.
-        "Base": "#1e1e1e", "AlternateBase": "#2d2d2d", # Base seems to be the color behind the file tree and text area, as well as toolbar option background. I cannot see where AlternateBase is used.
-        "Text": "#d8d8d8", "PlaceholderText": "#9a9a9a", # Text is the default color of text in the app, as well as the file tree.
-        "Button": "#333333", "ButtonText": "#cacaca", # ButtonText is the text color on the toolbar options and various buttons.
-        "BrightText": "#ff6b68", # I cannot see where BrightText is used.
-        "Highlight": "#2f5fb0", "HighlightedText": "#ffffff", # I cannot see where HighlightedText is used. (Not search highlights)
-        "ToolTipBase": "#2d2d30", "ToolTipText": "#e6e6e6", # I cannot see where ToolTipText is used. (Not hover tooltips)
-        "Link": "#4ea1ff", # Link is the default link color.
-        "_disabled": "#6a6a6a", # Disabled seems to be the text color of a disabled toolbar option.
-    }, # There is lots of text that does not seem to be colored by any of these options, for example the text on the input elements in the preferences menu.
+    "dark": {
+        "Window": "#252625", "WindowText": "#cacaca",
+        "Base": "#1e1e1e", "AlternateBase": "#2d2d2d",
+        "Text": "#d8d8d8", "PlaceholderText": "#9a9a9a",
+        "Button": "#333333", "ButtonText": "#cacaca",
+        "BrightText": "#ff6b68",
+        "Highlight": "#2f5fb0", "HighlightedText": "#ffffff",
+        "ToolTipBase": "#2d2d30", "ToolTipText": "#e6e6e6",
+        "Link": "#4ea1ff",
+        "_disabled": "#6a6a6a",
+    },
     "light": {
         "Window": "#f0f0f0", "WindowText": "#1a1a1a",
         "Base": "#ffffff", "AlternateBase": "#f5f5f5",
@@ -63,8 +82,10 @@ _PALETTES = {
         "ToolTipBase": "#ffffdc", "ToolTipText": "#1a1a1a",
         "Link": "#2a6dd6",
         "_disabled": "#a0a0a0",
-    }, # I don't see where to style the MainWindow titlebar here, I would like that to be an option with everything else, if that is possible.
+    },
 }
+# Native title bars (main window + dialogs) are not palette-driven: Qt themes
+# them itself from the color-scheme hint set in apply() below.
 
 _active = DEFAULT_THEME
 
@@ -108,7 +129,7 @@ def palette(theme: str) -> QPalette:
 #   tab_bg/tab_sel   unselected / selected tab    border      status-bar + splitter line
 #   sep              soft divider above toolbars
 # ---------------------------------------------------------------------------
-_QSS_COLORS = { # These are used where specified below in the QSS Styling.
+_QSS_COLORS = {
     "dark": {
         "base": "#1e1e1e", "text": "#e6e6e6", "hover": "#3a3a3d",
         "menu_hover": "#4a4a52", "sel": "#2f5fb0", "sel_text": "#ffffff",
@@ -193,11 +214,11 @@ def chart_colors(theme: str) -> dict:
 def apply(app, theme: str) -> str:
     """Apply ``theme`` to the whole application. Returns the normalized name.
 
-    The native window title bars (main window *and* every dialog) are themed by
-    Qt itself via the color-scheme hint — set it BEFORE our palette so Qt
-    doesn't regenerate a standard palette over ours. Letting Qt own the title
-    bar is what keeps it consistent (a manual DWM hack fought Qt's own
-    management and reset on window activation)."""
+    The native window title bars (main window *and* every dialog) are themed
+    by Qt itself via the color-scheme hint. Order matters: the hint must be set
+    BEFORE the palette, or Qt regenerates a standard palette for the new scheme
+    over the custom one. Qt has to own the title bar — painting it directly
+    (e.g. through DWM) gets reset every time a window is activated."""
     global _active
     name = normalize(theme)
     app.setStyle("Fusion")

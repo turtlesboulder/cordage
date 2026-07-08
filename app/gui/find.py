@@ -151,6 +151,7 @@ class FindBar(QWidget):
     def find_next(self) -> None:
         if self._editor is None or not self._query.text():
             return
+        # A failed find past the last match wraps around from the top.
         if not self._editor.find(self._query.text(), self._flags()):
             cursor = self._editor.textCursor()
             cursor.movePosition(QTextCursor.MoveOperation.Start)
@@ -221,8 +222,10 @@ class FindBar(QWidget):
 class NotebookFindDialog(QDialog):
     """Search every page in the notebook; open a result or replace across all."""
 
+    # (page rel id, query, case_sensitive, whole_word) — the query rides along
+    # so the opened page can paint its match highlights immediately.
     pageRequested = Signal(str, str, bool, bool)
-    replaced = Signal()
+    replaced = Signal()  # a notebook-wide Replace All changed files on disk
 
     def __init__(self, notebook: "Notebook", parent=None) -> None:
         super().__init__(parent)

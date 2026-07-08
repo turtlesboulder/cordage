@@ -12,6 +12,28 @@ def _linked(target, text="see X here", start=4, end=5):
         text=text, links=[Link(start, end, target, manual=True)])])
 
 
+def test_remove_dead_links(notebook):
+    notebook.create_page("Target")
+    src = notebook.create_page("Src")
+    # "to Target gone ext keep": Target[3,9) valid, gone[10,14) dead internal,
+    # ext[15,18) external (kept), keep[19,23) suppressed (kept).
+    src.write_document(PageDocument(blocks=[TextBlock(
+        text="to Target gone ext keep",
+        links=[Link(3, 9, "Target", manual=True),
+               Link(10, 14, "Ghost", manual=True),
+               Link(15, 18, "https://x.io", manual=True),
+               Link(19, 23, "", manual=True)])]))
+
+    assert notebook.remove_dead_links() == 1
+
+    doc = notebook.page_for_id("Src").read_document()
+    assert doc.blocks[0].text == "to Target gone ext keep"  # text untouched
+    targets = sorted(lk.target for b in doc.text_blocks() for lk in b.links)
+    assert targets == sorted(["Target", "https://x.io", ""])
+    # Idempotent: a second pass finds nothing.
+    assert notebook.remove_dead_links() == 0
+
+
 def test_create_and_rel_id(notebook):
     p = notebook.create_page("Apple")
     assert notebook.rel_id(p.path) == "Apple"
